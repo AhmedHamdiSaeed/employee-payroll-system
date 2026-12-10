@@ -41,7 +41,15 @@ public sealed class CurrentUserService : ICurrentUserService
         }
     }
 
-    public bool IsHr => Principal?.IsInRole("HR") == true
-                        || string.Equals(Role, "HR", StringComparison.OrdinalIgnoreCase);
-}
+    public bool IsHr => HasRole("HR");
 
+    public bool IsPayrollOperator => IsHr || HasRole("PayrollClerk");
+
+    public bool IsPayrollApprover => IsHr || HasRole("FinanceApprover");
+
+    public bool IsLeaveApprover => IsHr || HasRole("DepartmentManager");
+
+    private bool HasRole(string role) =>
+        Principal?.IsInRole(role) == true
+        || string.Equals(Role, role, StringComparison.OrdinalIgnoreCase);
+}

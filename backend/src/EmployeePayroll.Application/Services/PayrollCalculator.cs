@@ -21,14 +21,15 @@ public sealed class PayrollCalculator : IPayrollCalculator
     }
 
     public PayslipDto CalculatePayslip(Employee employee, int year, int month) =>
-        CalculatePayslip(employee, year, month, adjustments: null, overrideSettings: null);
+        CalculatePayslip(employee, year, month, adjustments: null, overrideSettings: null, activeLoans: null);
 
     public PayslipDto CalculatePayslip(
         Employee employee,
         int year,
         int month,
         IReadOnlyList<PayrollAdjustment>? adjustments,
-        PayrollSettings? overrideSettings = null)
+        PayrollSettings? overrideSettings = null,
+        IReadOnlyList<EmployeeLoan>? activeLoans = null)
     {
         ArgumentNullException.ThrowIfNull(employee);
 
@@ -139,8 +140,21 @@ public sealed class PayrollCalculator : IPayrollCalculator
             .Select(d => new PayslipLineItemDto(d.Name, Money.Round(d.Amount), IsTaxable: false))
             .ToList();
 
+        var payPeriodStr = $"{year:D4}-{month:D2}";
+        var loanDeductions = (activeLoans ?? Array.Empty<EmployeeLoan>())
+            .Where(l => l.Status == LoanStatus.Active
+                        && l.RemainingBalance > 0m
+                        && string.CompareOrdinal(l.StartPayPeriod, payPeriodStr) <= 0)
+            .OrderBy(l => l.Title, StringComparer.OrdinalIgnoreCase)
+            .Select(l => new PayslipLineItemDto(
+                $"Loan: {l.Title}",
+                Money.Round(Math.Min(l.MonthlyInstallment, l.RemainingBalance)),
+                IsTaxable: false))
+            .ToList();
+
         var combinedOtherDeductions = fixedDeductions
             .Concat(adjustmentDeductions)
+            .Concat(loanDeductions)
             .ToList();
 
         var totalOtherDeductions = combinedOtherDeductions.Aggregate(

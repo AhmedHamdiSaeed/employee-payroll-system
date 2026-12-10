@@ -1,5 +1,11 @@
-export type PayrollRunStatus = 'Draft' | 'Finalized' | 'Paid';
+export type PayrollRunStatus = 'Draft' | 'Reviewed' | 'Finalized' | 'Paid';
 export type AdjustmentType = 'Overtime' | 'Bonus' | 'UnpaidLeave';
+export type LeaveType = 'Annual' | 'Sick' | 'Unpaid';
+export type LeaveStatus = 'Pending' | 'Approved' | 'Rejected';
+export type LoanStatus = 'Active' | 'PaidOff' | 'Cancelled';
+export type DocumentCategory = 'Contract' | 'NationalId' | 'Certificate' | 'Other';
+export type AssetStatus = 'Available' | 'Assigned' | 'Maintenance';
+export type TerminationReason = 'Resignation' | 'Termination';
 
 export interface PayrollAdjustment {
   id: string;
@@ -114,5 +120,127 @@ export interface AuditLogEntry {
   entityId: string;
   summary: string;
   occurredAtUtc: string;
+}
+
+export interface ImportBatch {
+  id: string;
+  entityType: string;
+  fileName: string;
+  totalRows: number;
+  succeededRows: number;
+  failedRows: number;
+  uploadedByEmail: string;
+  createdAtUtc: string;
+}
+
+export interface PublicHoliday {
+  id: string;
+  name: string;
+  date: string;
+  isRecurring: boolean;
+}
+
+export interface LeaveRequest {
+  id: string;
+  employeeId: string;
+  employeeName: string;
+  leaveType: LeaveType;
+  startDate: string;
+  endDate: string;
+  daysCount: number;
+  reason: string;
+  status: LeaveStatus;
+  reviewedByEmail: string | null;
+  reviewedAtUtc: string | null;
+  createdAtUtc: string;
+}
+
+export interface Branch {
+  id: string;
+  code: string;
+  name: string;
+  city: string;
+  country: string;
+}
+
+export interface DepartmentEntity {
+  id: string;
+  code: string;
+  name: string;
+  costCenter: string;
+}
+
+export interface JobTitleEntity {
+  id: string;
+  code: string;
+  title: string;
+}
+
+export interface OrgChartNode {
+  employeeId: string;
+  fullName: string;
+  jobTitle: string;
+  department: string;
+  managerId: string | null;
+  directReports: OrgChartNode[];
+}
+
+export interface EmployeeLoan {
+  id: string;
+  employeeId: string;
+  employeeName: string;
+  title: string;
+  principalAmount: number;
+  monthlyInstallment: number;
+  remainingBalance: number;
+  startPayPeriod: string;
+  status: LoanStatus;
+  createdAtUtc: string;
+}
+
+export interface NotificationLog {
+  id: string;
+  employeeId: string | null;
+  recipientEmail: string;
+  subject: string;
+  bodyPreview: string;
+  status: string;
+  createdAtUtc: string;
+}
+
+export interface EmployeeDocument {
+  id: string;
+  employeeId: string;
+  title: string;
+  category: DocumentCategory;
+  fileName: string;
+  expiresOn: string | null;
+  uploadedAtUtc: string;
+}
+
+export interface CompanyAsset {
+  id: string;
+  assetTag: string;
+  name: string;
+  category: string;
+  assignedEmployeeId: string | null;
+  assignedEmployeeName: string | null;
+  assignedAtUtc: string | null;
+  status: AssetStatus;
+}
+
+export interface EosbCalculation {
+  employeeId: string;
+  employeeName: string;
+  hireDate: string;
+  terminationDate: string;
+  reason: TerminationReason;
+  baseMonthlySalary: number;
+  yearsOfService: number;
+  firstFiveYearsAmount: number;
+  subsequentYearsAmount: number;
+  entitlementMultiplier: number;
+  totalGratuityAmount: number;
+  currency: string;
 }
 

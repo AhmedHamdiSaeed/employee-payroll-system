@@ -137,6 +137,16 @@
             <option value="Inactive">{{ i18n.t('common.inactive') }}</option>
           </select>
         </div>
+
+        <div class="field">
+          <label for="emp-bank">{{ i18n.t('empForm.bankName') }}</label>
+          <input id="emp-bank" type="text" formControlName="bankName" maxlength="100" placeholder="e.g., Global Trust Bank" />
+        </div>
+
+        <div class="field">
+          <label for="emp-iban">{{ i18n.t('empForm.iban') }}</label>
+          <input id="emp-iban" type="text" formControlName="iban" maxlength="64" placeholder="IBAN / Account" />
+        </div>
       </div>
 
       @if (!isEditMode()) {

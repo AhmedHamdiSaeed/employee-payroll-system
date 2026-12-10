@@ -23,19 +23,46 @@ import { ChangePasswordModalComponent } from './change-password-modal.component'
             </a>
 
             <nav class="nav" aria-label="Primary navigation">
-              @if (authService.isHr()) {
-                <a routerLink="/employees" routerLinkActive="nav__link--active" class="nav__link">
-                  {{ i18n.t('nav.directory') }}
-                </a>
-                <a routerLink="/analytics" routerLinkActive="nav__link--active" class="nav__link">
-                  {{ i18n.t('nav.analytics') }}
-                </a>
-                <a routerLink="/payroll-runs" routerLinkActive="nav__link--active" class="nav__link">
-                  {{ i18n.t('nav.payrollRuns') }}
-                </a>
-                <a routerLink="/settings" routerLinkActive="nav__link--active" class="nav__link">
-                  {{ i18n.t('nav.settings') }}
-                </a>
+              @if (authService.isStaff()) {
+                @if (authService.isHr()) {
+                  <a routerLink="/employees" routerLinkActive="nav__link--active" class="nav__link">
+                    {{ i18n.t('nav.directory') }}
+                  </a>
+                  <a routerLink="/organization" routerLinkActive="nav__link--active" class="nav__link">
+                    {{ i18n.t('nav.organization') }}
+                  </a>
+                }
+                @if (authService.isPayrollOperator()) {
+                  <a routerLink="/import" routerLinkActive="nav__link--active" class="nav__link">
+                    {{ i18n.t('nav.import') }}
+                  </a>
+                  <a routerLink="/loans" routerLinkActive="nav__link--active" class="nav__link">
+                    {{ i18n.t('nav.loans') }}
+                  </a>
+                }
+                @if (authService.isLeaveApprover()) {
+                  <a routerLink="/leaves" routerLinkActive="nav__link--active" class="nav__link">
+                    {{ i18n.t('nav.leaves') }}
+                  </a>
+                }
+                @if (authService.isHr()) {
+                  <a routerLink="/assets-docs" routerLinkActive="nav__link--active" class="nav__link">
+                    {{ i18n.t('nav.assetsDocs') }}
+                  </a>
+                }
+                @if (authService.isPayrollOperator() || authService.isPayrollApprover()) {
+                  <a routerLink="/analytics" routerLinkActive="nav__link--active" class="nav__link">
+                    {{ i18n.t('nav.analytics') }}
+                  </a>
+                  <a routerLink="/payroll-runs" routerLinkActive="nav__link--active" class="nav__link">
+                    {{ i18n.t('nav.payrollRuns') }}
+                  </a>
+                }
+                @if (authService.isHr()) {
+                  <a routerLink="/settings" routerLinkActive="nav__link--active" class="nav__link">
+                    {{ i18n.t('nav.settings') }}
+                  </a>
+                }
               } @else {
                 @if (authService.employeeId(); as empId) {
                   <a
@@ -45,6 +72,15 @@ import { ChangePasswordModalComponent } from './change-password-modal.component'
                     {{ i18n.t('nav.myPayslip') }}
                   </a>
                 }
+                <a routerLink="/leaves" routerLinkActive="nav__link--active" class="nav__link">
+                  {{ i18n.t('nav.leaves') }}
+                </a>
+                <a routerLink="/loans" routerLinkActive="nav__link--active" class="nav__link">
+                  {{ i18n.t('nav.loans') }}
+                </a>
+                <a routerLink="/assets-docs" routerLinkActive="nav__link--active" class="nav__link">
+                  {{ i18n.t('nav.assetsDocs') }}
+                </a>
               }
             </nav>
           </div>

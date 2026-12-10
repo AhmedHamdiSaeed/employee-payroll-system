@@ -20,6 +20,8 @@ public sealed class PayrollRunService : IPayrollRunService
     private readonly IPayrollRunRepository _runRepository;
     private readonly IEmployeeRepository _employeeRepository;
     private readonly IPayrollAdjustmentRepository _adjustmentRepository;
+    private readonly ILoanRepository _loanRepository;
+    private readonly INotificationRepository _notificationRepository;
     private readonly IPayrollSettingsProvider _settingsProvider;
     private readonly IPayrollCalculator _payrollCalculator;
     private readonly IUnitOfWork _unitOfWork;
@@ -32,6 +34,8 @@ public sealed class PayrollRunService : IPayrollRunService
         IPayrollRunRepository runRepository,
         IEmployeeRepository employeeRepository,
         IPayrollAdjustmentRepository adjustmentRepository,
+        ILoanRepository loanRepository,
+        INotificationRepository notificationRepository,
         IPayrollSettingsProvider settingsProvider,
         IPayrollCalculator payrollCalculator,
         IUnitOfWork unitOfWork,
@@ -43,6 +47,8 @@ public sealed class PayrollRunService : IPayrollRunService
         _runRepository = runRepository;
         _employeeRepository = employeeRepository;
         _adjustmentRepository = adjustmentRepository;
+        _loanRepository = loanRepository;
+        _notificationRepository = notificationRepository;
         _settingsProvider = settingsProvider;
         _payrollCalculator = payrollCalculator;
         _unitOfWork = unitOfWork;
@@ -54,14 +60,14 @@ public sealed class PayrollRunService : IPayrollRunService
 
     public async Task<IReadOnlyList<PayrollRunSummaryDto>> GetAllAsync(CancellationToken cancellationToken = default)
     {
-        EnsureHrRole();
+        EnsureOperatorOrApprover();
         var runs = await _runRepository.GetAllAsync(cancellationToken);
         return runs.Select(MapSummary).ToList();
     }
 
     public async Task<PayrollRunDto> GetByIdAsync(Guid id, CancellationToken cancellationToken = default)
     {
-        EnsureHrRole();
+        EnsureOperatorOrApprover();
         var run = await _runRepository.GetByIdAsync(id, includeSnapshots: true, cancellationToken)
             ?? throw new NotFoundException($"Payroll run '{id}' was not found.", "payroll_run_not_found");
 
@@ -72,7 +78,7 @@ public sealed class PayrollRunService : IPayrollRunService
         CreatePayrollRunRequest request,
         CancellationToken cancellationToken = default)
     {
-        EnsureHrRole();
+        EnsureOperator();
         await _createValidator.ValidateAndThrowAsync(request, cancellationToken);
 
         var parsedMonth = PayPeriodParser.ParseRequiredMonth(request.PayPeriod, nameof(request.PayPeriod));
@@ -89,9 +95,15 @@ public sealed class PayrollRunService : IPayrollRunService
         var settings = await _settingsProvider.GetEffectiveSettingsAsync(cancellationToken);
         var activeEmployees = await _employeeRepository.GetAllActiveWithDetailsAsync(cancellationToken);
         var periodAdjustments = await _adjustmentRepository.GetForPeriodAsync(payPeriod, cancellationToken);
+        var activeLoans = await _loanRepository.GetActiveForPeriodAsync(null, payPeriod, cancellationToken);
+
         var adjustmentsByEmp = periodAdjustments
             .GroupBy(a => a.EmployeeId)
             .ToDictionary(g => g.Key, g => (IReadOnlyList<PayrollAdjustment>)g.ToList());
+
+        var loansByEmp = activeLoans
+            .GroupBy(l => l.EmployeeId)
+            .ToDictionary(g => g.Key, g => (IReadOnlyList<EmployeeLoan>)g.ToList());
 
         var eligibleEmployees = activeEmployees
             .Where(e => new DateOnly(e.HireDate.Year, e.HireDate.Month, 1) <= parsedMonth)
@@ -120,12 +132,14 @@ public sealed class PayrollRunService : IPayrollRunService
         foreach (var emp in eligibleEmployees)
         {
             adjustmentsByEmp.TryGetValue(emp.Id, out var empAdjustments);
+            loansByEmp.TryGetValue(emp.Id, out var empLoans);
             var slip = _payrollCalculator.CalculatePayslip(
                 emp,
                 parsedMonth.Year,
                 parsedMonth.Month,
                 empAdjustments,
-                settings);
+                settings,
+                empLoans);
 
             var snapshotSlip = slip with { IsSnapshot = true };
 
@@ -178,21 +192,76 @@ public sealed class PayrollRunService : IPayrollRunService
         return MapDetail(run);
     }
 
-    public async Task<PayrollRunDto> FinalizeAsync(Guid id, CancellationToken cancellationToken = default)
+    public async Task<PayrollRunDto> ReviewAsync(Guid id, CancellationToken cancellationToken = default)
     {
-        EnsureHrRole();
+        EnsureOperatorOrApprover();
         var run = await _runRepository.GetByIdAsync(id, includeSnapshots: true, cancellationToken)
             ?? throw new NotFoundException($"Payroll run '{id}' was not found.", "payroll_run_not_found");
 
         if (run.Status != PayrollRunStatus.Draft)
         {
             throw new BusinessRuleException(
-                $"Only Draft payroll runs can be finalized (current status: {run.Status}).",
+                $"Only Draft payroll runs can be marked Reviewed (current status: {run.Status}).",
                 "invalid_payroll_run_transition");
         }
 
+        run.Status = PayrollRunStatus.Reviewed;
+
+        await _auditLogService.RecordAsync(
+            "PayrollRunReviewed",
+            "PayrollRun",
+            run.Id.ToString(),
+            $"Reviewed payroll run for {run.PayPeriod} awaiting final finance approval.",
+            cancellationToken);
+
+        await _unitOfWork.SaveChangesAsync(cancellationToken);
+        return MapDetail(run);
+    }
+
+    public async Task<PayrollRunDto> FinalizeAsync(Guid id, CancellationToken cancellationToken = default)
+    {
+        EnsureApprover();
+        var run = await _runRepository.GetByIdAsync(id, includeSnapshots: true, cancellationToken)
+            ?? throw new NotFoundException($"Payroll run '{id}' was not found.", "payroll_run_not_found");
+
+        if (run.Status is not (PayrollRunStatus.Draft or PayrollRunStatus.Reviewed))
+        {
+            throw new BusinessRuleException(
+                $"Only Draft or Reviewed payroll runs can be finalized (current status: {run.Status}).",
+                "invalid_payroll_run_transition");
+        }
+
+        var now = _timeProvider.GetUtcNow();
         run.Status = PayrollRunStatus.Finalized;
-        run.FinalizedAtUtc = _timeProvider.GetUtcNow();
+        run.FinalizedAtUtc = now;
+
+        // Spec 06: Apply monthly loan installment repayments atomically on finalization
+        var activeLoans = await _loanRepository.GetActiveForPeriodAsync(null, run.PayPeriod, cancellationToken);
+        var snapshotEmployeeIds = run.Snapshots.Select(s => s.EmployeeId).ToHashSet();
+        foreach (var loan in activeLoans.Where(l => snapshotEmployeeIds.Contains(l.EmployeeId)))
+        {
+            var deduction = Money.Round(Math.Min(loan.MonthlyInstallment, loan.RemainingBalance));
+            loan.RemainingBalance = Money.Round(loan.RemainingBalance - deduction);
+            if (loan.RemainingBalance <= 0m)
+            {
+                loan.RemainingBalance = 0m;
+                loan.Status = LoanStatus.PaidOff;
+            }
+            _loanRepository.Update(loan);
+        }
+
+        // Spec 07: Queue finalized payslip notifications
+        var notifications = run.Snapshots.Select(s => new NotificationLog
+        {
+            Id = Guid.NewGuid(),
+            EmployeeId = s.EmployeeId,
+            RecipientEmail = s.EmployeeEmail,
+            Subject = $"Payslip Finalized for {run.PayPeriod}",
+            BodyPreview = $"Your {run.PayPeriod} payslip is finalized. Net Salary: {s.NetSalary:N2} {s.Currency}.",
+            Status = "Queued",
+            CreatedAtUtc = now
+        });
+        await _notificationRepository.AddRangeAsync(notifications, cancellationToken);
 
         await _auditLogService.RecordAsync(
             "PayrollRunFinalized",
@@ -207,7 +276,7 @@ public sealed class PayrollRunService : IPayrollRunService
 
     public async Task<PayrollRunDto> MarkPaidAsync(Guid id, CancellationToken cancellationToken = default)
     {
-        EnsureHrRole();
+        EnsureApprover();
         var run = await _runRepository.GetByIdAsync(id, includeSnapshots: true, cancellationToken)
             ?? throw new NotFoundException($"Payroll run '{id}' was not found.", "payroll_run_not_found");
 
@@ -218,8 +287,21 @@ public sealed class PayrollRunService : IPayrollRunService
                 "invalid_payroll_run_transition");
         }
 
+        var now = _timeProvider.GetUtcNow();
         run.Status = PayrollRunStatus.Paid;
-        run.PaidAtUtc = _timeProvider.GetUtcNow();
+        run.PaidAtUtc = now;
+
+        var notifications = run.Snapshots.Select(s => new NotificationLog
+        {
+            Id = Guid.NewGuid(),
+            EmployeeId = s.EmployeeId,
+            RecipientEmail = s.EmployeeEmail,
+            Subject = $"Salary Disbursed ({run.PayPeriod})",
+            BodyPreview = $"Disbursement of {s.NetSalary:N2} {s.Currency} for {run.PayPeriod} has been marked Paid.",
+            Status = "Sent",
+            CreatedAtUtc = now
+        });
+        await _notificationRepository.AddRangeAsync(notifications, cancellationToken);
 
         await _auditLogService.RecordAsync(
             "PayrollRunPaid",
@@ -234,7 +316,7 @@ public sealed class PayrollRunService : IPayrollRunService
 
     public async Task<(string FileName, byte[] Content)> ExportCsvAsync(Guid id, CancellationToken cancellationToken = default)
     {
-        EnsureHrRole();
+        EnsureOperatorOrApprover();
         var run = await _runRepository.GetByIdAsync(id, includeSnapshots: true, cancellationToken)
             ?? throw new NotFoundException($"Payroll run '{id}' was not found.", "payroll_run_not_found");
 
@@ -265,19 +347,63 @@ public sealed class PayrollRunService : IPayrollRunService
         return ($"payroll-{run.PayPeriod}-{run.Status.ToString().ToLowerInvariant()}.csv", Encoding.UTF8.GetBytes(sb.ToString()));
     }
 
-    private void EnsureHrRole()
+    public async Task<(string FileName, byte[] Content)> ExportWpsAsync(Guid id, CancellationToken cancellationToken = default)
     {
-        if (!_currentUser.IsHr)
+        EnsureOperatorOrApprover();
+        var run = await _runRepository.GetByIdAsync(id, includeSnapshots: true, cancellationToken)
+            ?? throw new NotFoundException($"Payroll run '{id}' was not found.", "payroll_run_not_found");
+
+        var employees = await _employeeRepository.GetAllActiveWithDetailsAsync(cancellationToken);
+        var bankLookup = employees.ToDictionary(e => e.Id);
+
+        var sb = new StringBuilder();
+        sb.AppendLine("SCR,PAY_PERIOD,EMP_ID,EMP_NAME,BANK_NAME,IBAN,ACCOUNT_NO,CURRENCY,NET_AMOUNT");
+
+        foreach (var s in run.Snapshots.OrderBy(x => x.EmployeeName, StringComparer.OrdinalIgnoreCase))
         {
-            throw new ForbiddenException("Only HR users can manage batch payroll runs.");
+            bankLookup.TryGetValue(s.EmployeeId, out var emp);
+            sb.AppendLine(string.Join(",",
+                "EDR",
+                EscapeCsv(run.PayPeriod),
+                EscapeCsv(s.EmployeeId.ToString()),
+                EscapeCsv(s.EmployeeName),
+                EscapeCsv(emp?.BankName ?? "UNSPECIFIED"),
+                EscapeCsv(emp?.Iban ?? "N/A"),
+                EscapeCsv(emp?.BankAccountNumber ?? "N/A"),
+                EscapeCsv(s.Currency),
+                s.NetSalary.ToString("F2", CultureInfo.InvariantCulture)));
+        }
+
+        sb.AppendLine($"FTR,{run.PayPeriod},{run.EmployeeCount},{run.TotalNet.ToString("F2", CultureInfo.InvariantCulture)}");
+
+        return ($"wps-{run.PayPeriod}.sif.csv", Encoding.UTF8.GetBytes(sb.ToString()));
+    }
+
+    private void EnsureOperator()
+    {
+        if (!_currentUser.IsPayrollOperator)
+        {
+            throw new ForbiddenException("Only HR or PayrollClerk users can prepare payroll runs.");
         }
     }
 
-    private static string EscapeCsv(string value)
+    private void EnsureApprover()
     {
-        var escaped = value.Replace("\"", "\"\"");
-        return $"\"{escaped}\"";
+        if (!_currentUser.IsPayrollApprover)
+        {
+            throw new ForbiddenException("Only HR or FinanceApprover users can finalize or mark runs paid.");
+        }
     }
+
+    private void EnsureOperatorOrApprover()
+    {
+        if (!_currentUser.IsPayrollOperator && !_currentUser.IsPayrollApprover)
+        {
+            throw new ForbiddenException("You do not have permission to view batch payroll runs.");
+        }
+    }
+
+    private static string EscapeCsv(string value) => $"\"{value.Replace("\"", "\"\"")}\"";
 
     private static PayrollRunSummaryDto MapSummary(PayrollRun run) => new(
         run.Id,

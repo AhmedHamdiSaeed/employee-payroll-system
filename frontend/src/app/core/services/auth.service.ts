@@ -32,6 +32,22 @@ export class AuthService {
   });
   readonly isHr = computed(() => this.currentUser()?.role === 'HR');
   readonly isEmployee = computed(() => this.currentUser()?.role === 'Employee');
+  readonly isPayrollOperator = computed(() => {
+    const r = this.currentUser()?.role;
+    return r === 'HR' || r === 'PayrollClerk';
+  });
+  readonly isPayrollApprover = computed(() => {
+    const r = this.currentUser()?.role;
+    return r === 'HR' || r === 'FinanceApprover';
+  });
+  readonly isLeaveApprover = computed(() => {
+    const r = this.currentUser()?.role;
+    return r === 'HR' || r === 'DepartmentManager';
+  });
+  readonly isStaff = computed(() => {
+    const r = this.currentUser()?.role;
+    return r !== undefined && r !== 'Employee';
+  });
   readonly employeeId = computed(() => this.currentUser()?.employeeId ?? null);
 
   login(request: LoginRequest): Observable<LoginResponse> {
@@ -66,6 +82,15 @@ export class AuthService {
     }
     if (user.role === 'HR') {
       return ['/employees'];
+    }
+    if (user.role === 'PayrollClerk') {
+      return ['/payroll-runs'];
+    }
+    if (user.role === 'FinanceApprover') {
+      return ['/analytics'];
+    }
+    if (user.role === 'DepartmentManager') {
+      return ['/leaves'];
     }
     if (user.employeeId) {
       return ['/employees', user.employeeId, 'payslip'];

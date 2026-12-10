@@ -8,7 +8,7 @@ namespace EmployeePayroll.API.Controllers;
 
 [ApiController]
 [Route("api/[controller]")]
-[Authorize(Roles = "HR")]
+[Authorize(Roles = "HR,PayrollClerk,FinanceApprover")]
 public sealed class AnalyticsController : ControllerBase
 {
     private readonly IAnalyticsService _analyticsService;

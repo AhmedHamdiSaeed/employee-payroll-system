@@ -27,6 +27,14 @@ public static class DependencyInjection
         services.AddScoped<IAuditLogService, AuditLogService>();
         services.AddScoped<IAnalyticsService, AnalyticsService>();
 
+        services.AddScoped<IImportService, ImportService>();
+        services.AddScoped<ILeaveAndHolidayService, LeaveAndHolidayService>();
+        services.AddScoped<IOrganizationService, OrganizationService>();
+        services.AddScoped<ILoanService, LoanService>();
+        services.AddScoped<INotificationService, NotificationService>();
+        services.AddScoped<IDocumentAndAssetService, DocumentAndAssetService>();
+        services.AddScoped<IEosbService, EosbService>();
+
         return services;
     }
 }

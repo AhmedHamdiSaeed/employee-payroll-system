@@ -254,5 +254,44 @@ public sealed class PayrollCalculatorTests
         payslip.SocialInsurance.Should().Be(240.00m);
         payslip.NetSalary.Should().Be(3360.00m);
     }
+
+    [Fact]
+    public void CalculatePayslip_WithActiveLoans_ShouldDeductCappedAtRemainingBalance()
+    {
+        var calculator = CreateCalculator();
+        var employee = CreateActiveEmployee(baseSalary: 1500m, hireDate: new DateOnly(2024, 1, 1));
+        var loans = new List<EmployeeLoan>
+        {
+            new()
+            {
+                Id = Guid.NewGuid(),
+                EmployeeId = employee.Id,
+                Title = "Salary Advance",
+                PrincipalAmount = 1000m,
+                MonthlyInstallment = 300m,
+                RemainingBalance = 120m, // less than monthly installment!
+                StartPayPeriod = "2026-01",
+                Status = LoanStatus.Active
+            },
+            new()
+            {
+                Id = Guid.NewGuid(),
+                EmployeeId = employee.Id,
+                Title = "Future Loan",
+                PrincipalAmount = 500m,
+                MonthlyInstallment = 100m,
+                RemainingBalance = 500m,
+                StartPayPeriod = "2026-05", // starts after 2026-03
+                Status = LoanStatus.Active
+            }
+        };
+
+        var payslip = calculator.CalculatePayslip(employee, 2026, 3, null, null, loans);
+
+        // Base 1500 -> Tax 0, SI 120, Loan 120 -> Net = 1260
+        payslip.TotalOtherDeductions.Should().Be(120.00m);
+        payslip.OtherDeductions.Should().ContainSingle(d => d.Name == "Loan: Salary Advance" && d.Amount == 120.00m);
+        payslip.NetSalary.Should().Be(1260.00m);
+    }
 }
 

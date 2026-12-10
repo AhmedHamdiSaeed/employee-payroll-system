@@ -95,6 +95,8 @@ export class EmployeeFormModalComponent {
     }),
     createLoginAccount: new FormControl<boolean>(false, { nonNullable: true }),
     initialPassword: new FormControl<string>('', { nonNullable: true }),
+    bankName: new FormControl<string>('', { nonNullable: true }),
+    iban: new FormControl<string>('', { nonNullable: true }),
     allowances: new FormArray<AllowanceFormGroup>([]),
     otherDeductions: new FormArray<DeductionFormGroup>([])
   });
@@ -116,7 +118,9 @@ export class EmployeeFormModalComponent {
           baseMonthlySalary: current.baseMonthlySalary,
           status: current.status,
           createLoginAccount: false,
-          initialPassword: ''
+          initialPassword: '',
+          bankName: current.bankName ?? '',
+          iban: current.iban ?? ''
         });
 
         for (const allowance of current.allowances) {
@@ -135,7 +139,9 @@ export class EmployeeFormModalComponent {
           baseMonthlySalary: 3000,
           status: 'Active',
           createLoginAccount: false,
-          initialPassword: ''
+          initialPassword: '',
+          bankName: '',
+          iban: ''
         });
       }
     });
@@ -220,7 +226,9 @@ export class EmployeeFormModalComponent {
         amount: Number(d.amount)
       })),
       createLoginAccount: !existing && raw.createLoginAccount,
-      initialPassword: !existing && raw.createLoginAccount ? raw.initialPassword : null
+      initialPassword: !existing && raw.createLoginAccount ? raw.initialPassword : null,
+      bankName: raw.bankName.trim() || null,
+      iban: raw.iban.trim() || null
     };
 
     const request$ = existing

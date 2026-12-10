@@ -42,9 +42,12 @@ docker compose down -v
 ### 1. Authentication & Role-Based Access Control (JWT RBAC)
 - Stateless JWT Bearer authentication via `POST /api/auth/login` and `GET /api/auth/me`.
 - PBKDF2-HMAC-SHA256 salted password hashing (`100,000` iterations, constant-time comparison).
-- Two roles enforced both on API endpoints and inside the Application/Frontend layers:
-  - **`HR`:** Full CRUD on employees, paginated directory search/filtering, and payslip generation for any employee.
-  - **`Employee`:** Resource-based authorization restricted strictly to their own employee profile and monthly payslips (`403 Forbidden` + Angular route guard redirect on cross-employee access).
+- Five roles enforced across API endpoints, Application services, and Angular route guards:
+  - **`HR`:** Full administrative access across Employees, Organization, Holidays/Leaves, Loans, Assets/Documents, Payroll Runs, Settings, Analytics, and Audit Logs.
+  - **`PayrollClerk`:** Payroll operations (`Draft` & `Reviewed` runs, Bulk Import, Loan creation, Analytics).
+  - **`FinanceApprover`:** Payroll review, finalization, payment confirmation, WPS/CSV bank exports, and Analytics.
+  - **`DepartmentManager`:** Leave request review/approval and department oversight.
+  - **`Employee`:** Self-service access restricted strictly to own profile, own payslips, own leaves, and own loan/document records (`403 Forbidden` + Angular route guard redirect on cross-employee access).
 
 ### 2. Employee Management & Persistence (EF Core + SQL Server)
 - Full CRUD (`GET`, `GET /{id}`, `POST`, `PUT`, `DELETE`, `GET /departments`) with pagination (`pageNumber`, `pageSize`), search (`searchTerm` across name/email/job title), and filters (`department`, `status`).
@@ -81,6 +84,15 @@ docker compose down -v
 - **Page Guide Banner & Spotlight Tour:** Every main page includes a dismissible guide banner (**"Explain this page"** / **"اشرح هذه الصفحة"** + **"Help"** / **"مساعدة"**) launching a spotlight tour overlay highlighting key UI controls step-by-step.
 - **Custom Brand Icon:** Custom SVG favicon (`frontend/public/favicon.svg`).
 
+### 7. Enterprise HR & Payroll Suite (Specs 03–09)
+- **Bulk CSV/Excel Import (`/import`, `/api/imports`):** Downloadable UTF-8 employee import template, per-row FluentValidation checks, `ImportBatch` history, and per-row CSV outcome reports.
+- **Leave & Public Holidays (`/leaves`, `/api/holidays`, `/api/leaves`):** Holiday calendar plus `Annual` / `Sick` / `Unpaid` leave workflow; approving `Unpaid` leave auto-creates an `UnpaidLeave` payroll deduction (`(BaseMonthlySalary / 30) * DaysCount`).
+- **Organization Master & Hierarchy (`/organization`, `/api/organization`):** Managed `Branches`, `Departments`, and `JobTitles` plus reporting org chart (`ManagerId`).
+- **Employee Loans & Advances (`/loans`, `/api/loans`):** Active installment tracking (`min(MonthlyInstallment, RemainingBalance)`) deducted on monthly payslips and decremented atomically on run finalization.
+- **Bank IBAN, WPS Export & Notifications (`/api/payroll-runs/{id}/export-wps`, `/api/notifications`):** Optional `BankName`, `Iban`, and `BankAccountNumber` on employees, bank transfer file download, and `NotificationLog` outbox records.
+- **Documents & Company Assets (`/assets-docs`, `/api/employees/{id}/documents`, `/api/assets`):** Document expiry tracking and asset assign/return lifecycle (auto-releasing assets when archiving an employee).
+- **Two-Step Payroll Review & EOSB Calculator (`/api/payroll-runs/{id}/review`, `/api/employees/{id}/eosb`):** `Draft -> Reviewed -> Finalized -> Paid` workflow plus progressive End-of-Service Benefit (EOSB) gratuity calculation.
+
 ---
 
 ## API Endpoints Reference
@@ -97,19 +109,29 @@ docker compose down -v
 | `POST` | `/api/employees` | `HR` | Create employee (with optional login provisioning) |
 | `PUT` | `/api/employees/{id}` | `HR` | Update employee & compensation items |
 | `DELETE` | `/api/employees/{id}` | `HR` | Soft-delete / archive employee (`204 No Content`) |
-| `GET` | `/api/employees/{id}/payslip?month=YYYY-MM` | `HR` or Owner | Calculate itemized monthly payslip or serve frozen snapshot |
+| `GET` | `/api/employees/{id}/payslip?month=YYYY-MM` | `HR`, `PayrollClerk`, `FinanceApprover` or Owner | Calculate itemized monthly payslip or serve frozen snapshot |
+| `GET` | `/api/employees/{id}/eosb?terminationDate=YYYY-MM-DD&reason=...` | `HR`, `PayrollClerk`, `FinanceApprover` or Owner | Calculate progressive End-of-Service Benefit (EOSB) gratuity |
 | `GET` | `/api/employees/{employeeId}/adjustments?month=YYYY-MM` | `HR` or Owner | List monthly Overtime / Bonus / Unpaid Leave adjustments |
 | `POST` | `/api/adjustments` | `HR` | Add monthly adjustment (`201 Created`) |
 | `DELETE` | `/api/adjustments/{id}` | `HR` | Delete monthly adjustment |
-| `GET` | `/api/payroll-runs` | `HR` | List monthly batch payroll runs |
-| `GET` | `/api/payroll-runs/{id}` | `HR` | Get payroll run detail & snapshots |
-| `POST` | `/api/payroll-runs` | `HR` | Create or recalculate Draft payroll run |
-| `POST` | `/api/payroll-runs/{id}/finalize` | `HR` | Freeze immutable payslip snapshots |
-| `POST` | `/api/payroll-runs/{id}/mark-paid` | `HR` | Mark finalized payroll run as Paid |
-| `GET` | `/api/payroll-runs/{id}/export-csv` | `HR` | Download payroll run CSV disbursement file |
-| `GET` | `/api/analytics?month=YYYY-MM` | `HR` | Executive payroll summary & department breakdown |
+| `GET` | `/api/payroll-runs` | `HR`, `PayrollClerk`, `FinanceApprover` | List monthly batch payroll runs |
+| `GET` | `/api/payroll-runs/{id}` | `HR`, `PayrollClerk`, `FinanceApprover` | Get payroll run detail & snapshots |
+| `POST` | `/api/payroll-runs` | `HR`, `PayrollClerk` | Create or recalculate Draft payroll run |
+| `POST` | `/api/payroll-runs/{id}/review` | `HR`, `PayrollClerk`, `FinanceApprover` | Transition payroll run from Draft to Reviewed |
+| `POST` | `/api/payroll-runs/{id}/finalize` | `HR`, `FinanceApprover` | Freeze immutable payslip snapshots & decrement loan balances |
+| `POST` | `/api/payroll-runs/{id}/mark-paid` | `HR`, `FinanceApprover` | Mark finalized payroll run as Paid & queue notifications |
+| `GET` | `/api/payroll-runs/{id}/export-csv` | `HR`, `PayrollClerk`, `FinanceApprover` | Download payroll run CSV disbursement file |
+| `GET` | `/api/payroll-runs/{id}/export-wps` | `HR`, `PayrollClerk`, `FinanceApprover` | Download bank-ready WPS disbursement file |
+| `GET` | `/api/analytics?month=YYYY-MM` | `HR`, `PayrollClerk`, `FinanceApprover` | Executive payroll summary & department breakdown |
 | `GET` / `PUT` | `/api/settings/payroll` | `HR` | View / update active tax brackets & social insurance rules |
 | `GET` | `/api/audit-logs` | `HR` | Paginated compliance audit trail |
+| `GET` / `POST` | `/api/imports/template`, `/api/imports/employees`, `/api/imports/{id}/report` | `HR`, `PayrollClerk` | Bulk CSV employee import, batch history & row report download |
+| `GET` / `POST` / `DELETE` | `/api/holidays` | All / `HR` | Public holiday calendar management |
+| `GET` / `POST` | `/api/leaves`, `/api/leaves/{id}/approve`, `/api/leaves/{id}/reject` | Authenticated / `HR`, `DepartmentManager` | Leave requests & approval workflow (syncs Unpaid Leave adjustments) |
+| `GET` / `POST` / `DELETE` | `/api/organization/branches`, `departments`, `job-titles`, `chart` | Authenticated / `HR` | Organization master data & reporting org chart |
+| `GET` / `POST` | `/api/loans`, `/api/loans/{id}/cancel` | Authenticated / `HR`, `PayrollClerk` | Employee loans & salary advances tracking |
+| `GET` | `/api/notifications` | Authenticated | Recent payroll notification outbox logs |
+| `GET` / `POST` / `DELETE` | `/api/employees/{employeeId}/documents`, `/api/documents`, `/api/assets` | Authenticated / `HR` | Employee documents and company asset assign/return lifecycle |
 | `GET` | `/health` | Public | API & SQL Server health check |
 
 ---
@@ -118,9 +140,12 @@ docker compose down -v
 
 | Role | Email | Password | Scope |
 | :--- | :--- | :--- | :--- |
-| **HR Admin** | `hr@payrollpro.local` | `HrAdmin@2026!` | Full Employee CRUD, Directory Filtering, Any Employee Payslip |
-| **Employee** | `maya.lin@payrollpro.local` | `Employee@2026!` | Self-service profile & payslip only (Principal Backend Engineer) |
-| **Employee** | `alex.rivera@payrollpro.local` | `Employee@2026!` | Self-service profile & payslip only (Frontend Architect) |
+| **HR Admin** | `hr@payrollpro.local` | `HrAdmin@2026!` | Full access across all HR, Organization, Payroll, Settings & Audit modules |
+| **Payroll Clerk** | `clerk@payrollpro.local` | `DemoRole@2026!` | Draft & Reviewed payroll runs, Bulk Import, Loans creation & Analytics |
+| **Finance Approver** | `finance@payrollpro.local` | `DemoRole@2026!` | Review, Finalize, Mark Paid, CSV/WPS bank exports & Analytics |
+| **Dept Manager** | `manager@payrollpro.local` | `DemoRole@2026!` | Leave approvals & department oversight |
+| **Employee** | `maya.lin@payrollpro.local` | `Employee@2026!` | Self-service profile, payslip, leaves, loans & documents |
+| **Employee** | `alex.rivera@payrollpro.local` | `Employee@2026!` | Self-service profile, payslip, leaves, loans & documents |
 
 > **Seeded Edge-Case Employees:**
 > - *Daniel Brooks* & *Victor Rossi* (`Inactive`) -> payslip returns `422` (`employee_inactive`).
@@ -167,15 +192,15 @@ Frontend runs at `http://localhost:4200` and proxies `/api` & `/health` to `http
 cd backend
 dotnet test
 ```
-- **`EmployeePayroll.UnitTests` (36 tests):** Isolated tests for `Money`, `PayrollCalculator`, FluentValidation rules, `EmployeeService`, and `AuthService`.
-- **`EmployeePayroll.IntegrationTests` (10 tests):** Full ASP.NET Core HTTP pipeline + SQLite EF Core + JWT RBAC + RFC 7807 `ProblemDetails` + Swagger/OpenAPI + employee CRUD & payslip edge-case tests.
+- **`EmployeePayroll.UnitTests` (38 tests):** Isolated tests for `Money`, `PayrollCalculator` (including loan installments & proration), `EosbCalculator`, FluentValidation rules, `EmployeeService`, and `AuthService`.
+- **`EmployeePayroll.IntegrationTests` (17 tests):** Full ASP.NET Core HTTP pipeline + SQLite EF Core + JWT RBAC + RFC 7807 `ProblemDetails` + Swagger/OpenAPI + employee CRUD, payslips, enterprise workflow (bulk import, leaves, org, loans, WPS/notifications, documents/assets, two-step review, EOSB) tests.
 
 ### Frontend (`Jasmine` + `Karma` + `RouterTestingHarness`)
 ```bash
 cd frontend
 npx ng test --watch=false --browsers=ChromeHeadless
 ```
-- **23 tests total:** Unit tests for validators, `ToastService`, `AuthService`, route guards, HTTP interceptors, `LoginComponent`, `EmployeeFormModalComponent`, and `PayslipViewComponent`, plus multi-component end-to-end routing/HTTP integration tests in `src/app/integration/payroll-flows.integration.spec.ts`.
+- **27 tests total:** Unit tests for validators, `ToastService`, `AuthService`, route guards, HTTP interceptors, `EnterpriseApiService`, `LoginComponent`, `EmployeeFormModalComponent`, and `PayslipViewComponent`, plus multi-component end-to-end routing/HTTP integration tests in `src/app/integration/payroll-flows.integration.spec.ts`.
 
 ---
 

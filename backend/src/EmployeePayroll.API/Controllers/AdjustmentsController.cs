@@ -28,7 +28,7 @@ public sealed class AdjustmentsController : ControllerBase
     }
 
     [HttpPost("api/adjustments")]
-    [Authorize(Roles = "HR")]
+    [Authorize(Roles = "HR,PayrollClerk")]
     [ProducesResponseType(typeof(PayrollAdjustmentDto), StatusCodes.Status201Created)]
     [ProducesResponseType(typeof(ValidationProblemDetails), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status422UnprocessableEntity)]
@@ -41,7 +41,7 @@ public sealed class AdjustmentsController : ControllerBase
     }
 
     [HttpDelete("api/adjustments/{id:guid}")]
-    [Authorize(Roles = "HR")]
+    [Authorize(Roles = "HR,PayrollClerk")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     public async Task<IActionResult> DeleteAdjustment(Guid id, CancellationToken cancellationToken)
     {

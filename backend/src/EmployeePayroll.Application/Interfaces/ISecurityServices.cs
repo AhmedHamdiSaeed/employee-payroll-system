@@ -21,5 +21,8 @@ public interface ICurrentUserService
     string? Role { get; }
     Guid? EmployeeId { get; }
     bool IsHr { get; }
+    bool IsPayrollOperator { get; }   // HR or PayrollClerk
+    bool IsPayrollApprover { get; }   // HR or FinanceApprover
+    bool IsLeaveApprover { get; }     // HR or DepartmentManager
 }
 

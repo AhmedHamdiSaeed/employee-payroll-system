@@ -17,7 +17,22 @@ public class Employee
     public DateTimeOffset CreatedAtUtc { get; set; }
     public DateTimeOffset? UpdatedAtUtc { get; set; }
 
+    // Spec 05: Organization Master & Reporting Line
+    public Guid? BranchId { get; set; }
+    public Guid? DepartmentId { get; set; }
+    public Guid? JobTitleId { get; set; }
+    public Guid? ManagerId { get; set; }
+
+    // Spec 07: Bank / WPS Disbursement Details
+    public string? BankName { get; set; }
+    public string? Iban { get; set; }
+    public string? BankAccountNumber { get; set; }
+
+    public Branch? Branch { get; set; }
+    public DepartmentEntity? DepartmentEntity { get; set; }
+    public JobTitleEntity? JobTitleEntity { get; set; }
+    public Employee? Manager { get; set; }
+
     public ICollection<Allowance> Allowances { get; set; } = new List<Allowance>();
     public ICollection<OtherDeduction> OtherDeductions { get; set; } = new List<OtherDeduction>();
 }
-

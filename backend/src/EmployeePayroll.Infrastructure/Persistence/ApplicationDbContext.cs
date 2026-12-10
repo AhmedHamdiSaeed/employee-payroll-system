@@ -20,6 +20,17 @@ public sealed class ApplicationDbContext : DbContext, IUnitOfWork
     public DbSet<PayrollConfiguration> PayrollConfigurations => Set<PayrollConfiguration>();
     public DbSet<AuditLog> AuditLogs => Set<AuditLog>();
 
+    public DbSet<ImportBatch> ImportBatches => Set<ImportBatch>();
+    public DbSet<PublicHoliday> PublicHolidays => Set<PublicHoliday>();
+    public DbSet<LeaveRequest> LeaveRequests => Set<LeaveRequest>();
+    public DbSet<Branch> Branches => Set<Branch>();
+    public DbSet<DepartmentEntity> Departments => Set<DepartmentEntity>();
+    public DbSet<JobTitleEntity> JobTitles => Set<JobTitleEntity>();
+    public DbSet<EmployeeLoan> EmployeeLoans => Set<EmployeeLoan>();
+    public DbSet<NotificationLog> NotificationLogs => Set<NotificationLog>();
+    public DbSet<EmployeeDocument> EmployeeDocuments => Set<EmployeeDocument>();
+    public DbSet<CompanyAsset> CompanyAssets => Set<CompanyAsset>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);

@@ -7,7 +7,7 @@ namespace EmployeePayroll.API.Controllers;
 
 [ApiController]
 [Route("api/payroll-runs")]
-[Authorize(Roles = "HR")]
+[Authorize(Roles = "HR,PayrollClerk,FinanceApprover")]
 public sealed class PayrollRunsController : ControllerBase
 {
     private readonly IPayrollRunService _payrollRunService;
@@ -35,6 +35,7 @@ public sealed class PayrollRunsController : ControllerBase
     }
 
     [HttpPost]
+    [Authorize(Roles = "HR,PayrollClerk")]
     [ProducesResponseType(typeof(PayrollRunDto), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ValidationProblemDetails), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status422UnprocessableEntity)]
@@ -46,7 +47,18 @@ public sealed class PayrollRunsController : ControllerBase
         return Ok(run);
     }
 
+    [HttpPost("{id:guid}/review")]
+    [Authorize(Roles = "HR,PayrollClerk,FinanceApprover")]
+    [ProducesResponseType(typeof(PayrollRunDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status422UnprocessableEntity)]
+    public async Task<ActionResult<PayrollRunDto>> ReviewRun(Guid id, CancellationToken cancellationToken)
+    {
+        var run = await _payrollRunService.ReviewAsync(id, cancellationToken);
+        return Ok(run);
+    }
+
     [HttpPost("{id:guid}/finalize")]
+    [Authorize(Roles = "HR,FinanceApprover")]
     [ProducesResponseType(typeof(PayrollRunDto), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status422UnprocessableEntity)]
     public async Task<ActionResult<PayrollRunDto>> FinalizeRun(Guid id, CancellationToken cancellationToken)
@@ -56,6 +68,7 @@ public sealed class PayrollRunsController : ControllerBase
     }
 
     [HttpPost("{id:guid}/mark-paid")]
+    [Authorize(Roles = "HR,FinanceApprover")]
     [ProducesResponseType(typeof(PayrollRunDto), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status422UnprocessableEntity)]
     public async Task<ActionResult<PayrollRunDto>> MarkPaid(Guid id, CancellationToken cancellationToken)
@@ -71,5 +84,12 @@ public sealed class PayrollRunsController : ControllerBase
         var (fileName, content) = await _payrollRunService.ExportCsvAsync(id, cancellationToken);
         return File(content, "text/csv", fileName);
     }
-}
 
+    [HttpGet("{id:guid}/export-wps")]
+    [ProducesResponseType(typeof(FileContentResult), StatusCodes.Status200OK)]
+    public async Task<IActionResult> ExportWps(Guid id, CancellationToken cancellationToken)
+    {
+        var (fileName, content) = await _payrollRunService.ExportWpsAsync(id, cancellationToken);
+        return File(content, "text/csv", fileName);
+    }
+}

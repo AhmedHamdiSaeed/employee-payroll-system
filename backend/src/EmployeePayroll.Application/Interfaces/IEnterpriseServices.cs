@@ -14,9 +14,11 @@ public interface IPayrollRunService
     Task<IReadOnlyList<PayrollRunSummaryDto>> GetAllAsync(CancellationToken cancellationToken = default);
     Task<PayrollRunDto> GetByIdAsync(Guid id, CancellationToken cancellationToken = default);
     Task<PayrollRunDto> CreateOrRecalculateDraftAsync(CreatePayrollRunRequest request, CancellationToken cancellationToken = default);
+    Task<PayrollRunDto> ReviewAsync(Guid id, CancellationToken cancellationToken = default);
     Task<PayrollRunDto> FinalizeAsync(Guid id, CancellationToken cancellationToken = default);
     Task<PayrollRunDto> MarkPaidAsync(Guid id, CancellationToken cancellationToken = default);
     Task<(string FileName, byte[] Content)> ExportCsvAsync(Guid id, CancellationToken cancellationToken = default);
+    Task<(string FileName, byte[] Content)> ExportWpsAsync(Guid id, CancellationToken cancellationToken = default);
 }
 
 public interface IPayrollAdjustmentService

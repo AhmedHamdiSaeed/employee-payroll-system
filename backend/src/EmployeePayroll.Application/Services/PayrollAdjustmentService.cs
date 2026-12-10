@@ -62,9 +62,9 @@ public sealed class PayrollAdjustmentService : IPayrollAdjustmentService
         CreatePayrollAdjustmentRequest request,
         CancellationToken cancellationToken = default)
     {
-        if (!_currentUser.IsHr)
+        if (!_currentUser.IsPayrollOperator)
         {
-            throw new ForbiddenException("Only HR users can add monthly payroll adjustments.");
+            throw new ForbiddenException("Only HR or PayrollClerk users can add monthly payroll adjustments.");
         }
 
         await _validator.ValidateAndThrowAsync(request, cancellationToken);
@@ -107,9 +107,9 @@ public sealed class PayrollAdjustmentService : IPayrollAdjustmentService
 
     public async Task DeleteAsync(Guid id, CancellationToken cancellationToken = default)
     {
-        if (!_currentUser.IsHr)
+        if (!_currentUser.IsPayrollOperator)
         {
-            throw new ForbiddenException("Only HR users can delete monthly payroll adjustments.");
+            throw new ForbiddenException("Only HR or PayrollClerk users can delete monthly payroll adjustments.");
         }
 
         var adjustment = await _adjustmentRepository.GetByIdAsync(id, cancellationToken)

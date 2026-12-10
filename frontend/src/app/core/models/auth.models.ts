@@ -1,4 +1,9 @@
-export type UserRole = 'HR' | 'Employee';
+export type UserRole =
+  | 'HR'
+  | 'Employee'
+  | 'PayrollClerk'
+  | 'FinanceApprover'
+  | 'DepartmentManager';
 
 export interface UserInfo {
   id: string;
@@ -24,4 +29,3 @@ export interface ChangePasswordPayload {
   currentPassword: string;
   newPassword: string;
 }
-

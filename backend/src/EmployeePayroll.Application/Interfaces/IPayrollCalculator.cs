@@ -13,5 +13,6 @@ public interface IPayrollCalculator
         int year,
         int month,
         IReadOnlyList<PayrollAdjustment>? adjustments,
-        PayrollSettings? overrideSettings = null);
+        PayrollSettings? overrideSettings = null,
+        IReadOnlyList<EmployeeLoan>? activeLoans = null);
 }

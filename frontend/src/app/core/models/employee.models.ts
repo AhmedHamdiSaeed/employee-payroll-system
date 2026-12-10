@@ -37,6 +37,13 @@ export interface Employee {
   otherDeductions: OtherDeduction[];
   createdAtUtc: string;
   updatedAtUtc: string | null;
+  branchId?: string | null;
+  departmentId?: string | null;
+  jobTitleId?: string | null;
+  managerId?: string | null;
+  bankName?: string | null;
+  iban?: string | null;
+  bankAccountNumber?: string | null;
 }
 
 export interface SaveEmployeePayload {
@@ -51,6 +58,13 @@ export interface SaveEmployeePayload {
   otherDeductions: OtherDeductionInput[];
   createLoginAccount?: boolean;
   initialPassword?: string | null;
+  branchId?: string | null;
+  departmentId?: string | null;
+  jobTitleId?: string | null;
+  managerId?: string | null;
+  bankName?: string | null;
+  iban?: string | null;
+  bankAccountNumber?: string | null;
 }
 
 export interface EmployeeQuery {

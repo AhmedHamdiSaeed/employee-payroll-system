@@ -1,7 +1,9 @@
 using EmployeePayroll.Application.DTOs.Employees;
+using EmployeePayroll.Application.DTOs.Enterprise;
 using EmployeePayroll.Application.DTOs.Payroll;
 using EmployeePayroll.Application.Interfaces;
 using EmployeePayroll.Domain.Common;
+using EmployeePayroll.Domain.Enums;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
@@ -13,14 +15,16 @@ namespace EmployeePayroll.API.Controllers;
 public sealed class EmployeesController : ControllerBase
 {
     private readonly IEmployeeService _employeeService;
+    private readonly IEosbService _eosbService;
 
-    public EmployeesController(IEmployeeService employeeService)
+    public EmployeesController(IEmployeeService employeeService, IEosbService eosbService)
     {
         _employeeService = employeeService;
+        _eosbService = eosbService;
     }
 
     [HttpGet]
-    [Authorize(Roles = "HR")]
+    [Authorize(Roles = "HR,PayrollClerk,FinanceApprover,DepartmentManager")]
     [ProducesResponseType(typeof(PagedResult<EmployeeDto>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ValidationProblemDetails), StatusCodes.Status400BadRequest)]
     public async Task<ActionResult<PagedResult<EmployeeDto>>> GetEmployees(
@@ -32,7 +36,7 @@ public sealed class EmployeesController : ControllerBase
     }
 
     [HttpGet("departments")]
-    [Authorize(Roles = "HR")]
+    [Authorize(Roles = "HR,PayrollClerk,FinanceApprover,DepartmentManager")]
     [ProducesResponseType(typeof(IReadOnlyList<string>), StatusCodes.Status200OK)]
     public async Task<ActionResult<IReadOnlyList<string>>> GetDepartments(CancellationToken cancellationToken)
     {
@@ -101,6 +105,19 @@ public sealed class EmployeesController : ControllerBase
     {
         var payslip = await _employeeService.GeneratePayslipAsync(id, month, cancellationToken);
         return Ok(payslip);
+    }
+
+    [HttpGet("{id:guid}/eosb")]
+    [ProducesResponseType(typeof(EosbCalculationDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status422UnprocessableEntity)]
+    public async Task<ActionResult<EosbCalculationDto>> CalculateEosb(
+        Guid id,
+        [FromQuery] DateOnly terminationDate,
+        [FromQuery] TerminationReason reason = TerminationReason.Resignation,
+        CancellationToken cancellationToken = default)
+    {
+        var result = await _eosbService.CalculateAsync(id, terminationDate, reason, cancellationToken);
+        return Ok(result);
     }
 }
 

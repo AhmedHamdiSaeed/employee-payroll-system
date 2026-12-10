@@ -20,6 +20,8 @@ public sealed class EmployeeServiceTests
     private readonly IUserRepository _userRepo = Substitute.For<IUserRepository>();
     private readonly IPayrollRunRepository _runRepo = Substitute.For<IPayrollRunRepository>();
     private readonly IPayrollAdjustmentRepository _adjRepo = Substitute.For<IPayrollAdjustmentRepository>();
+    private readonly ILoanRepository _loanRepo = Substitute.For<ILoanRepository>();
+    private readonly IAssetRepository _assetRepo = Substitute.For<IAssetRepository>();
     private readonly IPayrollSettingsProvider _settingsProvider = Substitute.For<IPayrollSettingsProvider>();
     private readonly IAuditLogService _auditLogService = Substitute.For<IAuditLogService>();
     private readonly IPasswordHasher _passwordHasher = Substitute.For<IPasswordHasher>();
@@ -45,6 +47,10 @@ public sealed class EmployeeServiceTests
             });
         _adjRepo.GetForEmployeePeriodAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns(Array.Empty<PayrollAdjustment>());
+        _loanRepo.GetActiveForPeriodAsync(Arg.Any<Guid?>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .Returns(Array.Empty<EmployeeLoan>());
+        _assetRepo.GetAllAsync(Arg.Any<Guid?>(), Arg.Any<CancellationToken>())
+            .Returns(Array.Empty<CompanyAsset>());
     }
 
     private EmployeeService CreateService() => new(
@@ -52,6 +58,8 @@ public sealed class EmployeeServiceTests
         _userRepo,
         _runRepo,
         _adjRepo,
+        _loanRepo,
+        _assetRepo,
         _settingsProvider,
         _auditLogService,
         _passwordHasher,

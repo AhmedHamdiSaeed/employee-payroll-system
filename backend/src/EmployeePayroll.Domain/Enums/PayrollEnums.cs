@@ -3,8 +3,9 @@ namespace EmployeePayroll.Domain.Enums;
 public enum PayrollRunStatus
 {
     Draft = 1,
-    Finalized = 2,
-    Paid = 3
+    Reviewed = 2,
+    Finalized = 3,
+    Paid = 4
 }
 
 public enum AdjustmentType

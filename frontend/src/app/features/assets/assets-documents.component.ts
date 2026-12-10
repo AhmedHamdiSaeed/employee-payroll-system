@@ -1,0 +1,238 @@
+import { CurrencyPipe, DatePipe } from '@angular/common';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { rxResource } from '@angular/core/rxjs-interop';
+import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
+import { of } from 'rxjs';
+import { EosbCalculation, TerminationReason } from '../../core/models/enterprise.models';
+import { AuthService } from '../../core/services/auth.service';
+import { EmployeeApiService } from '../../core/services/employee-api.service';
+import { EnterpriseApiService } from '../../core/services/enterprise-api.service';
+import { PageHelpTopic, TourStep } from '../../core/services/guided-tour.service';
+import { I18nService } from '../../core/services/i18n.service';
+import { ToastService } from '../../core/services/toast.service';
+import { PageGuideBannerComponent } from '../../shared/components/page-guide-banner.component';
+import { todayIsoDate } from '../../shared/validators/employee.validators';
+
+@Component({
+  selector: 'app-assets-documents',
+  standalone: true,
+  imports: [CurrencyPipe, DatePipe, ReactiveFormsModule, PageGuideBannerComponent],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  template: `
+    <main class="page-container">
+      <header class="page-header">
+        <div>
+          <h1>{{ i18n.t('assets.title') }}</h1>
+          <p>{{ i18n.t('assets.subtitle') }}</p>
+        </div>
+      </header>
+
+      <app-page-guide-banner
+        pageKey="assets"
+        [title]="i18n.t('assets.guideTitle')"
+        [description]="i18n.t('assets.guideDesc')"
+        [tourSteps]="tourSteps"
+        [helpTopic]="helpTopic()" />
+
+      <div class="grid-2">
+        <section class="card panel" data-tour-id="assets-panel">
+          <h2>Company Assets</h2>
+          @if (authService.isHr()) {
+            <form [formGroup]="assetForm" (ngSubmit)="addAsset()" class="inline-form">
+              <input type="text" formControlName="assetTag" placeholder="Tag (LAP-003)" />
+              <input type="text" formControlName="name" placeholder="Asset Name" />
+              <input type="text" formControlName="category" placeholder="Category" />
+              <button type="submit" class="btn btn--primary btn--sm" [disabled]="assetForm.invalid">Add</button>
+            </form>
+          }
+
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Tag</th>
+                <th>Asset</th>
+                <th>Assigned To</th>
+                <th>Status</th>
+                @if (authService.isHr()) { <th class="actions-col">Actions</th> }
+              </tr>
+            </thead>
+            <tbody>
+              @for (a of assets(); track a.id) {
+                <tr>
+                  <td class="mono"><strong>{{ a.assetTag }}</strong></td>
+                  <td>{{ a.name }}</td>
+                  <td>{{ a.assignedEmployeeName ?? '—' }}</td>
+                  <td>{{ a.status }}</td>
+                  @if (authService.isHr()) {
+                    <td class="actions-col">
+                      @if (a.status === 'Assigned') {
+                        <button type="button" class="btn btn--ghost btn--sm" (click)="returnAsset(a.id)">Return</button>
+                      } @else if (employees().length > 0) {
+                        <select (change)="assignAsset(a.id, $any($event.target).value)">
+                          <option value="">Assign...</option>
+                          @for (emp of employees(); track emp.id) {
+                            <option [value]="emp.id">{{ emp.fullName }}</option>
+                          }
+                        </select>
+                      }
+                    </td>
+                  }
+                </tr>
+              }
+            </tbody>
+          </table>
+        </section>
+
+        <section class="card panel" data-tour-id="eosb-panel">
+          <h2>End-of-Service (EOSB / Gratuity) Calculator</h2>
+          <form [formGroup]="eosbForm" (ngSubmit)="calculateEosb()" class="inline-form">
+            @if (authService.isStaff()) {
+              <select formControlName="employeeId">
+                <option value="">Select Employee...</option>
+                @for (emp of employees(); track emp.id) {
+                  <option [value]="emp.id">{{ emp.fullName }}</option>
+                }
+              </select>
+            }
+            <input type="date" formControlName="terminationDate" />
+            <select formControlName="reason">
+              <option value="Resignation">Resignation</option>
+              <option value="Termination">Termination</option>
+            </select>
+            <button type="submit" class="btn btn--primary btn--sm" [disabled]="eosbForm.invalid">Calculate</button>
+          </form>
+
+          @if (eosbResult(); as res) {
+            <div class="eosb-card">
+              <p><strong>{{ res.employeeName }}</strong> &bull; {{ res.yearsOfService }} yrs ({{ res.reason }})</p>
+              <p>First 5y: {{ res.firstFiveYearsAmount | currency:res.currency:'symbol':'1.2-2' }} | Beyond 5y: {{ res.subsequentYearsAmount | currency:res.currency:'symbol':'1.2-2' }} | Multiplier: {{ res.entitlementMultiplier }}</p>
+              <p class="eosb-total">Total Gratuity: <strong class="mono">{{ res.totalGratuityAmount | currency:res.currency:'symbol':'1.2-2' }}</strong></p>
+            </div>
+          }
+        </section>
+      </div>
+
+      <section class="card panel" style="margin-top: 1.25rem;" data-tour-id="notif-panel">
+        <h2>Notifications Outbox (Finalized / Paid Payslips)</h2>
+        @if (notifications().length === 0) {
+          <p class="muted">No notifications queued yet. Finalize or mark a Payroll Run Paid to generate payslip notices.</p>
+        } @else {
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Sent</th>
+                <th>Recipient</th>
+                <th>Subject</th>
+                <th>Preview</th>
+                <th>Status</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (n of notifications(); track n.id) {
+                <tr>
+                  <td>{{ n.createdAtUtc | date:'short' }}</td>
+                  <td>{{ n.recipientEmail }}</td>
+                  <td><strong>{{ n.subject }}</strong></td>
+                  <td>{{ n.bodyPreview }}</td>
+                  <td>{{ n.status }}</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        }
+      </section>
+    </main>
+  `,
+  styles: [`
+    .grid-2 { display: grid; grid-template-columns: 1.25fr 1fr; gap: 1.25rem; align-items: start; }
+    .panel { padding: 1.25rem; h2 { margin: 0 0 0.9rem; font-size: 1rem; } }
+    .inline-form { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 1rem;
+      input, select { flex: 1; min-width: 7rem; padding: 0.42rem 0.6rem; border: 1px solid var(--border-strong); border-radius: var(--radius-sm); font-size: 0.84rem; }
+    }
+    .data-table { width: 100%; border-collapse: collapse; text-align: start;
+      th { padding: 0.65rem 0.75rem; font-size: 0.72rem; text-transform: uppercase; color: var(--text-muted); background: var(--bg-canvas); border-bottom: 1px solid var(--border-subtle); }
+      td { padding: 0.65rem 0.75rem; border-bottom: 1px solid var(--border-subtle); font-size: 0.84rem; }
+      .actions-col { text-align: end; }
+    }
+    .eosb-card { padding: 0.9rem; border-radius: var(--radius-md); background: var(--bg-canvas); border: 1px solid var(--border-subtle); p { margin: 0.25rem 0; font-size: 0.85rem; } }
+    .eosb-total { font-size: 1rem !important; color: var(--accent-primary); margin-top: 0.5rem !important; }
+    @media (max-width: 920px) { .grid-2 { grid-template-columns: 1fr; } }
+  `]
+})
+export class AssetsDocumentsComponent {
+  private readonly enterpriseApi = inject(EnterpriseApiService);
+  private readonly employeeApi = inject(EmployeeApiService);
+  private readonly toast = inject(ToastService);
+  readonly authService = inject(AuthService);
+  readonly i18n = inject(I18nService);
+
+  readonly eosbResult = signal<EosbCalculation | null>(null);
+
+  readonly employeesRes = rxResource({
+    loader: () =>
+      this.authService.isStaff()
+        ? this.employeeApi.getEmployees({ pageNumber: 1, pageSize: 100 })
+        : of({ items: [], pageNumber: 1, pageSize: 10, totalCount: 0, totalPages: 0, hasPreviousPage: false, hasNextPage: false })
+  });
+  readonly assetsRes = rxResource({ loader: () => this.enterpriseApi.getAssets() });
+  readonly notifRes = rxResource({ loader: () => this.enterpriseApi.getNotifications() });
+
+  readonly employees = computed(() => this.employeesRes.value()?.items ?? []);
+  readonly assets = computed(() => this.assetsRes.value() ?? []);
+  readonly notifications = computed(() => this.notifRes.value() ?? []);
+
+  readonly assetForm = new FormGroup({
+    assetTag: new FormControl('', { nonNullable: true, validators: [Validators.required] }),
+    name: new FormControl('', { nonNullable: true, validators: [Validators.required] }),
+    category: new FormControl('Laptop', { nonNullable: true, validators: [Validators.required] })
+  });
+
+  readonly eosbForm = new FormGroup({
+    employeeId: new FormControl(this.authService.employeeId() ?? '', { nonNullable: true }),
+    terminationDate: new FormControl(todayIsoDate(), { nonNullable: true, validators: [Validators.required] }),
+    reason: new FormControl<TerminationReason>('Resignation', { nonNullable: true })
+  });
+
+  readonly tourSteps: TourStep[] = [
+    { targetId: 'assets-panel', titleKey: 'assets.title', descriptionKey: 'assets.guideDesc', fallbackTitle: 'Assets Tracking', fallbackDescription: 'Assign company hardware and automatically reclaim assets when offboarding.' },
+    { targetId: 'eosb-panel', titleKey: 'assets.guideTitle', descriptionKey: 'assets.subtitle', fallbackTitle: 'EOSB Gratuity Calculator', fallbackDescription: 'Compute statutory end-of-service benefits by tenure and separation reason.' }
+  ];
+
+  readonly helpTopic = computed<PageHelpTopic>(() => ({
+    title: this.i18n.t('assets.title'),
+    tips: ['Archiving an employee automatically returns their assigned assets to Available.', 'EOSB pays 0.5 month/yr for years 1-5 and 1.0 month/yr beyond 5 years.']
+  }));
+
+  addAsset(): void {
+    if (this.assetForm.invalid) return;
+    this.enterpriseApi.createAsset(this.assetForm.getRawValue()).subscribe(() => {
+      this.toast.success('Asset Registered', 'Added to inventory.');
+      this.assetForm.reset({ category: 'Laptop' });
+      this.assetsRes.reload();
+    });
+  }
+
+  assignAsset(assetId: string, employeeId: string): void {
+    if (!employeeId) return;
+    this.enterpriseApi.assignAsset(assetId, employeeId).subscribe(() => {
+      this.toast.success('Asset Assigned', 'Assigned to employee.');
+      this.assetsRes.reload();
+    });
+  }
+
+  returnAsset(assetId: string): void {
+    this.enterpriseApi.returnAsset(assetId).subscribe(() => {
+      this.toast.info('Asset Returned', 'Marked Available.');
+      this.assetsRes.reload();
+    });
+  }
+
+  calculateEosb(): void {
+    const raw = this.eosbForm.getRawValue();
+    const empId = raw.employeeId || this.authService.employeeId() || '';
+    if (!empId) return;
+    this.enterpriseApi.calculateEosb(empId, raw.terminationDate, raw.reason).subscribe((res) => {
+      this.eosbResult.set(res);
+    });
+  }
+}

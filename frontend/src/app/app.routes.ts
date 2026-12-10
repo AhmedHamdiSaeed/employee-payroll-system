@@ -1,8 +1,10 @@
 import { Routes } from '@angular/router';
 import {
+  authGuard,
   employeeResourceGuard,
   guestGuard,
-  hrGuard
+  hrGuard,
+  payrollOperatorGuard
 } from './core/guards/auth.guards';
 
 export const routes: Routes = [
@@ -21,8 +23,44 @@ export const routes: Routes = [
       )
   },
   {
-    path: 'analytics',
+    path: 'import',
+    canActivate: [payrollOperatorGuard],
+    loadComponent: () =>
+      import('./features/import/bulk-import.component').then((m) => m.BulkImportComponent)
+  },
+  {
+    path: 'leaves',
+    canActivate: [authGuard],
+    loadComponent: () =>
+      import('./features/leaves/leaves-holidays.component').then(
+        (m) => m.LeavesHolidaysComponent
+      )
+  },
+  {
+    path: 'organization',
     canActivate: [hrGuard],
+    loadComponent: () =>
+      import('./features/organization/organization.component').then(
+        (m) => m.OrganizationComponent
+      )
+  },
+  {
+    path: 'loans',
+    canActivate: [authGuard],
+    loadComponent: () =>
+      import('./features/loans/loans.component').then((m) => m.LoansComponent)
+  },
+  {
+    path: 'assets-docs',
+    canActivate: [authGuard],
+    loadComponent: () =>
+      import('./features/assets/assets-documents.component').then(
+        (m) => m.AssetsDocumentsComponent
+      )
+  },
+  {
+    path: 'analytics',
+    canActivate: [payrollOperatorGuard],
     loadComponent: () =>
       import('./features/analytics/analytics-dashboard.component').then(
         (m) => m.AnalyticsDashboardComponent
@@ -30,7 +68,7 @@ export const routes: Routes = [
   },
   {
     path: 'payroll-runs',
-    canActivate: [hrGuard],
+    canActivate: [payrollOperatorGuard],
     loadComponent: () =>
       import('./features/payroll-runs/payroll-runs.component').then(
         (m) => m.PayrollRunsComponent

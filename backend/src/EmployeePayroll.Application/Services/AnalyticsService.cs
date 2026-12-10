@@ -15,6 +15,7 @@ public sealed class AnalyticsService : IAnalyticsService
     private readonly IEmployeeRepository _employeeRepository;
     private readonly IPayrollRunRepository _runRepository;
     private readonly IPayrollAdjustmentRepository _adjustmentRepository;
+    private readonly ILoanRepository _loanRepository;
     private readonly IPayrollSettingsProvider _settingsProvider;
     private readonly IPayrollCalculator _payrollCalculator;
     private readonly ICurrentUserService _currentUser;
@@ -23,6 +24,7 @@ public sealed class AnalyticsService : IAnalyticsService
         IEmployeeRepository employeeRepository,
         IPayrollRunRepository runRepository,
         IPayrollAdjustmentRepository adjustmentRepository,
+        ILoanRepository loanRepository,
         IPayrollSettingsProvider settingsProvider,
         IPayrollCalculator payrollCalculator,
         ICurrentUserService currentUser)
@@ -30,6 +32,7 @@ public sealed class AnalyticsService : IAnalyticsService
         _employeeRepository = employeeRepository;
         _runRepository = runRepository;
         _adjustmentRepository = adjustmentRepository;
+        _loanRepository = loanRepository;
         _settingsProvider = settingsProvider;
         _payrollCalculator = payrollCalculator;
         _currentUser = currentUser;
@@ -39,9 +42,9 @@ public sealed class AnalyticsService : IAnalyticsService
         string month,
         CancellationToken cancellationToken = default)
     {
-        if (!_currentUser.IsHr)
+        if (!_currentUser.IsPayrollOperator && !_currentUser.IsPayrollApprover)
         {
-            throw new ForbiddenException("Only HR users can view payroll analytics.");
+            throw new ForbiddenException("Only HR, PayrollClerk, or FinanceApprover users can view payroll analytics.");
         }
 
         var parsedMonth = PayPeriodParser.ParseRequiredMonth(month);
@@ -84,9 +87,13 @@ public sealed class AnalyticsService : IAnalyticsService
         var settings = await _settingsProvider.GetEffectiveSettingsAsync(cancellationToken);
         var activeEmployees = await _employeeRepository.GetAllActiveWithDetailsAsync(cancellationToken);
         var periodAdjustments = await _adjustmentRepository.GetForPeriodAsync(payPeriod, cancellationToken);
+        var activeLoans = await _loanRepository.GetActiveForPeriodAsync(null, payPeriod, cancellationToken);
         var adjustmentsByEmp = periodAdjustments
             .GroupBy(a => a.EmployeeId)
             .ToDictionary(g => g.Key, g => (IReadOnlyList<PayrollAdjustment>)g.ToList());
+        var loansByEmp = activeLoans
+            .GroupBy(l => l.EmployeeId)
+            .ToDictionary(g => g.Key, g => (IReadOnlyList<EmployeeLoan>)g.ToList());
 
         var calculated = new List<PayslipDto>();
         foreach (var emp in activeEmployees)
@@ -97,12 +104,14 @@ public sealed class AnalyticsService : IAnalyticsService
             }
 
             adjustmentsByEmp.TryGetValue(emp.Id, out var empAdjustments);
+            loansByEmp.TryGetValue(emp.Id, out var empLoans);
             calculated.Add(_payrollCalculator.CalculatePayslip(
                 emp,
                 parsedMonth.Year,
                 parsedMonth.Month,
                 empAdjustments,
-                settings));
+                settings,
+                empLoans));
         }
 
         var deptBreakdown = calculated

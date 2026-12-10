@@ -61,6 +61,34 @@ public sealed class EmployeeConfiguration : IEntityTypeConfiguration<Employee>
             .WithOne(d => d.Employee)
             .HasForeignKey(d => d.EmployeeId)
             .OnDelete(DeleteBehavior.Cascade);
+
+        builder.Property(e => e.BankName).HasMaxLength(100);
+        builder.Property(e => e.Iban).HasMaxLength(64);
+        builder.Property(e => e.BankAccountNumber).HasMaxLength(64);
+
+        builder.HasOne(e => e.Branch)
+            .WithMany()
+            .HasForeignKey(e => e.BranchId)
+            .IsRequired(false)
+            .OnDelete(DeleteBehavior.SetNull);
+
+        builder.HasOne(e => e.DepartmentEntity)
+            .WithMany()
+            .HasForeignKey(e => e.DepartmentId)
+            .IsRequired(false)
+            .OnDelete(DeleteBehavior.SetNull);
+
+        builder.HasOne(e => e.JobTitleEntity)
+            .WithMany()
+            .HasForeignKey(e => e.JobTitleId)
+            .IsRequired(false)
+            .OnDelete(DeleteBehavior.SetNull);
+
+        builder.HasOne(e => e.Manager)
+            .WithMany()
+            .HasForeignKey(e => e.ManagerId)
+            .IsRequired(false)
+            .OnDelete(DeleteBehavior.Restrict);
     }
 }
 

@@ -4,6 +4,7 @@ import { rxResource } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
 import { finalize } from 'rxjs';
 import { PayrollRunDetail } from '../../core/models/enterprise.models';
+import { AuthService } from '../../core/services/auth.service';
 import { EnterpriseApiService } from '../../core/services/enterprise-api.service';
 import { PageHelpTopic, TourStep } from '../../core/services/guided-tour.service';
 import { I18nService } from '../../core/services/i18n.service';
@@ -92,7 +93,16 @@ import { currentYearMonth } from '../../shared/validators/employee.validators';
                         <button type="button" class="btn btn--ghost btn--sm" (click)="selectRun(run.id)">
                           Details
                         </button>
-                        @if (run.status === 'Draft') {
+                        @if (run.status === 'Draft' && (authService.isPayrollOperator() || authService.isPayrollApprover())) {
+                          <button
+                            type="button"
+                            class="btn btn--ghost btn--sm"
+                            [disabled]="busy()"
+                            (click)="reviewRun(run.id)">
+                            {{ i18n.t('runs.review') }}
+                          </button>
+                        }
+                        @if ((run.status === 'Draft' || run.status === 'Reviewed') && authService.isPayrollApprover()) {
                           <button
                             type="button"
                             class="btn btn--accent-outline btn--sm"
@@ -101,7 +111,7 @@ import { currentYearMonth } from '../../shared/validators/employee.validators';
                             {{ i18n.t('runs.finalize') }}
                           </button>
                         }
-                        @if (run.status === 'Finalized') {
+                        @if (run.status === 'Finalized' && authService.isPayrollApprover()) {
                           <button
                             type="button"
                             class="btn btn--primary btn--sm"
@@ -115,6 +125,12 @@ import { currentYearMonth } from '../../shared/validators/employee.validators';
                           class="btn btn--ghost btn--sm"
                           (click)="downloadCsv(run.id)">
                           {{ i18n.t('runs.exportCsv') }}
+                        </button>
+                        <button
+                          type="button"
+                          class="btn btn--ghost btn--sm"
+                          (click)="downloadWps(run.id)">
+                          {{ i18n.t('runs.exportWps') }}
                         </button>
                       </div>
                     </td>
@@ -274,6 +290,7 @@ import { currentYearMonth } from '../../shared/validators/employee.validators';
       font-weight: 700;
 
       &--draft { background: #fef3c7; color: #92400e; }
+      &--reviewed { background: #e0e7ff; color: #3730a3; }
       &--finalized { background: #dbeafe; color: #1e40af; }
       &--paid { background: #dcfce7; color: #166534; }
     }
@@ -303,6 +320,7 @@ import { currentYearMonth } from '../../shared/validators/employee.validators';
 export class PayrollRunsComponent {
   private readonly enterpriseApi = inject(EnterpriseApiService);
   private readonly toast = inject(ToastService);
+  readonly authService = inject(AuthService);
   readonly i18n = inject(I18nService);
 
   readonly payPeriod = signal(currentYearMonth());
@@ -367,6 +385,20 @@ export class PayrollRunsComponent {
     });
   }
 
+  reviewRun(id: string): void {
+    this.busy.set(true);
+    this.enterpriseApi
+      .reviewRun(id)
+      .pipe(finalize(() => this.busy.set(false)))
+      .subscribe({
+        next: (detail) => {
+          this.toast.info('Run Reviewed', `${detail.payPeriod} is ready for finance finalization.`);
+          this.selectedRun.set(detail);
+          this.runsResource.reload();
+        }
+      });
+  }
+
   finalizeRun(id: string): void {
     this.busy.set(true);
     this.enterpriseApi
@@ -397,13 +429,23 @@ export class PayrollRunsComponent {
 
   downloadCsv(id: string): void {
     this.enterpriseApi.exportRunCsv(id).subscribe((blob) => {
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = `payroll-run-${id}.csv`;
-      a.click();
-      URL.revokeObjectURL(url);
+      this.saveBlob(blob, `payroll-run-${id}.csv`);
     });
+  }
+
+  downloadWps(id: string): void {
+    this.enterpriseApi.exportRunWps(id).subscribe((blob) => {
+      this.saveBlob(blob, `wps-disbursement-${id}.sif.csv`);
+    });
+  }
+
+  private saveBlob(blob: Blob, filename: string): void {
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    a.click();
+    URL.revokeObjectURL(url);
   }
 
   printBatch(): void {

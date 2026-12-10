@@ -34,6 +34,15 @@ public static class DependencyInjection
         services.AddScoped<IPayrollConfigurationRepository, PayrollConfigurationRepository>();
         services.AddScoped<IAuditLogRepository, AuditLogRepository>();
 
+        services.AddScoped<IImportBatchRepository, ImportBatchRepository>();
+        services.AddScoped<IHolidayRepository, HolidayRepository>();
+        services.AddScoped<ILeaveRequestRepository, LeaveRequestRepository>();
+        services.AddScoped<IOrganizationRepository, OrganizationRepository>();
+        services.AddScoped<ILoanRepository, LoanRepository>();
+        services.AddScoped<INotificationRepository, NotificationRepository>();
+        services.AddScoped<IDocumentRepository, DocumentRepository>();
+        services.AddScoped<IAssetRepository, AssetRepository>();
+
         services.AddSingleton<IPasswordHasher, PasswordHasher>();
         services.AddScoped<IJwtTokenGenerator, JwtTokenGenerator>();
         services.AddScoped<DatabaseSeeder>();

@@ -21,6 +21,8 @@ public sealed class EmployeeService : IEmployeeService
     private readonly IUserRepository _userRepository;
     private readonly IPayrollRunRepository _runRepository;
     private readonly IPayrollAdjustmentRepository _adjustmentRepository;
+    private readonly ILoanRepository _loanRepository;
+    private readonly IAssetRepository _assetRepository;
     private readonly IPayrollSettingsProvider _settingsProvider;
     private readonly IAuditLogService _auditLogService;
     private readonly IPasswordHasher _passwordHasher;
@@ -37,6 +39,8 @@ public sealed class EmployeeService : IEmployeeService
         IUserRepository userRepository,
         IPayrollRunRepository runRepository,
         IPayrollAdjustmentRepository adjustmentRepository,
+        ILoanRepository loanRepository,
+        IAssetRepository assetRepository,
         IPayrollSettingsProvider settingsProvider,
         IAuditLogService auditLogService,
         IPasswordHasher passwordHasher,
@@ -52,6 +56,8 @@ public sealed class EmployeeService : IEmployeeService
         _userRepository = userRepository;
         _runRepository = runRepository;
         _adjustmentRepository = adjustmentRepository;
+        _loanRepository = loanRepository;
+        _assetRepository = assetRepository;
         _settingsProvider = settingsProvider;
         _auditLogService = auditLogService;
         _passwordHasher = passwordHasher;
@@ -68,7 +74,7 @@ public sealed class EmployeeService : IEmployeeService
         EmployeeQueryParameters query,
         CancellationToken cancellationToken = default)
     {
-        EnsureHrRole();
+        EnsureDirectoryReader();
         await _queryValidator.ValidateAndThrowAsync(query, cancellationToken);
 
         var paged = await _employeeRepository.GetPagedAsync(
@@ -125,6 +131,13 @@ public sealed class EmployeeService : IEmployeeService
             BaseMonthlySalary = Money.Round(request.BaseMonthlySalary),
             Status = request.Status,
             CreatedAtUtc = now,
+            BranchId = request.BranchId,
+            DepartmentId = request.DepartmentId,
+            JobTitleId = request.JobTitleId,
+            ManagerId = request.ManagerId,
+            BankName = request.BankName?.Trim(),
+            Iban = request.Iban?.Trim(),
+            BankAccountNumber = request.BankAccountNumber?.Trim(),
             Allowances = BuildAllowances(employeeId, request.Allowances),
             OtherDeductions = BuildDeductions(employeeId, request.OtherDeductions)
         };
@@ -183,6 +196,13 @@ public sealed class EmployeeService : IEmployeeService
         employee.HireDate = request.HireDate;
         employee.BaseMonthlySalary = Money.Round(request.BaseMonthlySalary);
         employee.Status = request.Status;
+        employee.BranchId = request.BranchId;
+        employee.DepartmentId = request.DepartmentId;
+        employee.JobTitleId = request.JobTitleId;
+        employee.ManagerId = request.ManagerId;
+        employee.BankName = request.BankName?.Trim();
+        employee.Iban = request.Iban?.Trim();
+        employee.BankAccountNumber = request.BankAccountNumber?.Trim();
         employee.UpdatedAtUtc = _timeProvider.GetUtcNow();
 
         employee.Allowances.Clear();
@@ -226,11 +246,21 @@ public sealed class EmployeeService : IEmployeeService
 
         _employeeRepository.Update(employee);
 
+        // Spec 08: Release any assigned company assets upon archival
+        var assignedAssets = await _assetRepository.GetAllAsync(employee.Id, cancellationToken);
+        foreach (var asset in assignedAssets)
+        {
+            asset.AssignedEmployeeId = null;
+            asset.AssignedAtUtc = null;
+            asset.Status = AssetStatus.Available;
+            _assetRepository.Update(asset);
+        }
+
         await _auditLogService.RecordAsync(
             "EmployeeArchived",
             "Employee",
             employee.Id.ToString(),
-            $"Archived employee '{employee.FullName}'.",
+            $"Archived employee '{employee.FullName}' (released {assignedAssets.Count} assigned asset(s)).",
             cancellationToken);
 
         await _unitOfWork.SaveChangesAsync(cancellationToken);
@@ -238,7 +268,7 @@ public sealed class EmployeeService : IEmployeeService
 
     public async Task<IReadOnlyList<string>> GetDepartmentsAsync(CancellationToken cancellationToken = default)
     {
-        EnsureHrRole();
+        EnsureDirectoryReader();
         return await _employeeRepository.GetDepartmentsAsync(cancellationToken);
     }
 
@@ -266,6 +296,7 @@ public sealed class EmployeeService : IEmployeeService
             ?? throw new NotFoundException($"Employee with id '{employeeId}' was not found.", "employee_not_found");
 
         var adjustments = await _adjustmentRepository.GetForEmployeePeriodAsync(employeeId, payPeriod, cancellationToken);
+        var activeLoans = await _loanRepository.GetActiveForPeriodAsync(employeeId, payPeriod, cancellationToken);
         var effectiveSettings = await _settingsProvider.GetEffectiveSettingsAsync(cancellationToken);
 
         return _payrollCalculator.CalculatePayslip(
@@ -273,7 +304,8 @@ public sealed class EmployeeService : IEmployeeService
             parsedMonth.Year,
             parsedMonth.Month,
             adjustments,
-            effectiveSettings);
+            effectiveSettings,
+            activeLoans);
     }
 
     private void EnsureHrRole()
@@ -284,9 +316,17 @@ public sealed class EmployeeService : IEmployeeService
         }
     }
 
+    private void EnsureDirectoryReader()
+    {
+        if (!_currentUser.IsHr && !_currentUser.IsPayrollOperator && !_currentUser.IsPayrollApprover && !_currentUser.IsLeaveApprover)
+        {
+            throw new ForbiddenException("You do not have permission to view the employee directory.");
+        }
+    }
+
     private void EnsureCanAccessEmployee(Guid targetEmployeeId)
     {
-        if (_currentUser.IsHr)
+        if (_currentUser.IsHr || _currentUser.IsPayrollOperator || _currentUser.IsPayrollApprover)
         {
             return;
         }
@@ -340,5 +380,12 @@ public sealed class EmployeeService : IEmployeeService
             .Select(d => new OtherDeductionDto(d.Id, d.Name, d.Amount))
             .ToList(),
         CreatedAtUtc: employee.CreatedAtUtc,
-        UpdatedAtUtc: employee.UpdatedAtUtc);
+        UpdatedAtUtc: employee.UpdatedAtUtc,
+        BranchId: employee.BranchId,
+        DepartmentId: employee.DepartmentId,
+        JobTitleId: employee.JobTitleId,
+        ManagerId: employee.ManagerId,
+        BankName: employee.BankName,
+        Iban: employee.Iban,
+        BankAccountNumber: employee.BankAccountNumber);
 }

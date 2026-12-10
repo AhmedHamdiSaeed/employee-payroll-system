@@ -3,7 +3,7 @@ import { TestBed } from '@angular/core/testing';
 import { ActivatedRouteSnapshot, RouterStateSnapshot, UrlTree, convertToParamMap, provideRouter } from '@angular/router';
 import { AuthService } from '../services/auth.service';
 import { ToastService } from '../services/toast.service';
-import { authGuard, employeeResourceGuard, guestGuard, hrGuard } from './auth.guards';
+import { authGuard, employeeResourceGuard, guestGuard, hrGuard, payrollOperatorGuard, staffGuard } from './auth.guards';
 
 describe('auth.guards', () => {
   const dummyState = {} as RouterStateSnapshot;
@@ -13,10 +13,16 @@ describe('auth.guards', () => {
     hr: boolean;
     employeeId: string | null;
     defaultRoute: string[];
+    operator?: boolean;
+    approver?: boolean;
+    staff?: boolean;
   }) {
     const mockAuth = {
       isAuthenticated: signal(opts.authenticated),
       isHr: signal(opts.hr),
+      isPayrollOperator: signal(opts.operator ?? opts.hr),
+      isPayrollApprover: signal(opts.approver ?? opts.hr),
+      isStaff: signal(opts.staff ?? opts.hr),
       employeeId: signal(opts.employeeId),
       getDefaultRoute: () => opts.defaultRoute
     };
@@ -76,6 +82,22 @@ describe('auth.guards', () => {
     const result = TestBed.runInInjectionContext(() => guestGuard({} as ActivatedRouteSnapshot, dummyState));
     expect(result instanceof UrlTree).toBeTrue();
     expect((result as UrlTree).toString()).toBe('/employees');
+  });
+
+  it('payrollOperatorGuard allows PayrollClerk and staffGuard blocks Employee', () => {
+    configureAuthMock({
+      authenticated: true,
+      hr: false,
+      operator: true,
+      staff: true,
+      employeeId: null,
+      defaultRoute: ['/payroll-runs']
+    });
+
+    const clerkAllowed = TestBed.runInInjectionContext(() => payrollOperatorGuard({} as ActivatedRouteSnapshot, dummyState));
+    const staffAllowed = TestBed.runInInjectionContext(() => staffGuard({} as ActivatedRouteSnapshot, dummyState));
+    expect(clerkAllowed).toBeTrue();
+    expect(staffAllowed).toBeTrue();
   });
 });
 

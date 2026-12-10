@@ -34,7 +34,14 @@ public sealed record EmployeeDto(
     IReadOnlyList<AllowanceDto> Allowances,
     IReadOnlyList<OtherDeductionDto> OtherDeductions,
     DateTimeOffset CreatedAtUtc,
-    DateTimeOffset? UpdatedAtUtc);
+    DateTimeOffset? UpdatedAtUtc,
+    Guid? BranchId = null,
+    Guid? DepartmentId = null,
+    Guid? JobTitleId = null,
+    Guid? ManagerId = null,
+    string? BankName = null,
+    string? Iban = null,
+    string? BankAccountNumber = null);
 
 public sealed record CreateEmployeeRequest(
     string FullName,
@@ -47,7 +54,14 @@ public sealed record CreateEmployeeRequest(
     IReadOnlyList<AllowanceInput>? Allowances,
     IReadOnlyList<OtherDeductionInput>? OtherDeductions,
     bool CreateLoginAccount = false,
-    string? InitialPassword = null);
+    string? InitialPassword = null,
+    Guid? BranchId = null,
+    Guid? DepartmentId = null,
+    Guid? JobTitleId = null,
+    Guid? ManagerId = null,
+    string? BankName = null,
+    string? Iban = null,
+    string? BankAccountNumber = null);
 
 public sealed record UpdateEmployeeRequest(
     string FullName,
@@ -58,7 +72,14 @@ public sealed record UpdateEmployeeRequest(
     decimal BaseMonthlySalary,
     EmployeeStatus Status,
     IReadOnlyList<AllowanceInput>? Allowances,
-    IReadOnlyList<OtherDeductionInput>? OtherDeductions);
+    IReadOnlyList<OtherDeductionInput>? OtherDeductions,
+    Guid? BranchId = null,
+    Guid? DepartmentId = null,
+    Guid? JobTitleId = null,
+    Guid? ManagerId = null,
+    string? BankName = null,
+    string? Iban = null,
+    string? BankAccountNumber = null);
 
 public sealed record EmployeeQueryParameters(
     int PageNumber = 1,
@@ -66,4 +87,3 @@ public sealed record EmployeeQueryParameters(
     string? SearchTerm = null,
     string? Department = null,
     EmployeeStatus? Status = null);
-
