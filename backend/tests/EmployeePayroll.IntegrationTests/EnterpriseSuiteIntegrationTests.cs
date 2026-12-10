@@ -285,6 +285,44 @@ public sealed class EnterpriseSuiteIntegrationTests : IClassFixture<PayrollApiFa
         var returnResp = await hrClient.PostAsync($"/api/assets/{asset.Id}/return", null);
         returnResp.StatusCode.Should().Be(HttpStatusCode.OK);
         (await returnResp.Content.ReadFromJsonAsync<CompanyAssetDto>(PayrollApiFactory.JsonOptions))!.Status.Should().Be(AssetStatus.Available);
+
+        // Unique code enforcement -> 409 Conflict
+        var dupBranchResp = await hrClient.PostAsJsonAsync(
+            "/api/organization/branches",
+            new CreateBranchRequest("HQ-US", "Duplicate Code Branch", "NYC", "USA"),
+            PayrollApiFactory.JsonOptions);
+        dupBranchResp.StatusCode.Should().Be(HttpStatusCode.Conflict);
+
+        var dupAssetResp = await hrClient.PostAsJsonAsync(
+            "/api/assets",
+            new CreateAssetRequest(asset.AssetTag, "Duplicate Monitor", "Monitor"),
+            PayrollApiFactory.JsonOptions);
+        dupAssetResp.StatusCode.Should().Be(HttpStatusCode.Conflict);
+
+        // Double assignment conflict -> 409 Conflict
+        var firstAssign = await hrClient.PostAsJsonAsync($"/api/assets/{asset.Id}/assign", new AssignAssetRequest(MayaEmployeeId), PayrollApiFactory.JsonOptions);
+        firstAssign.StatusCode.Should().Be(HttpStatusCode.OK);
+        var secondAssign = await hrClient.PostAsJsonAsync($"/api/assets/{asset.Id}/assign", new AssignAssetRequest(SofiaEmployeeId), PayrollApiFactory.JsonOptions);
+        secondAssign.StatusCode.Should().Be(HttpStatusCode.Conflict);
+    }
+
+    [Fact]
+    public async Task MultiSheetSeedExportAndUpload_ShouldSeedAllModulesAndRejectDuplicateCodes()
+    {
+        using var hrClient = await _factory.CreateAuthenticatedClientAsync("hr@payrollpro.local", "HrAdmin@2026!");
+
+        var multiResp = await hrClient.GetAsync("/api/imports/template?sampleRows=5&multiSheet=true");
+        multiResp.StatusCode.Should().Be(HttpStatusCode.OK);
+
+        var bytes = await multiResp.Content.ReadAsByteArrayAsync();
+        using var ms = new MemoryStream(bytes);
+        using var wb = new XLWorkbook(ms);
+        wb.Worksheets.Select(w => w.Name).Should().Contain(
+        [
+            "Branches", "Departments", "JobTitles", "Employees",
+            "PublicHolidays", "LeaveRequests", "EmployeeLoans",
+            "CompanyAssets", "EmployeeDocuments", "PayrollAdjustments", "Lookups"
+        ]);
     }
 }
 

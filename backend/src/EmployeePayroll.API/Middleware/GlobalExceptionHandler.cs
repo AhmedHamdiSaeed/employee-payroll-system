@@ -2,6 +2,7 @@ using EmployeePayroll.Domain.Exceptions;
 using FluentValidation;
 using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
 
 namespace EmployeePayroll.API.Middleware;
 
@@ -47,6 +48,48 @@ public sealed class GlobalExceptionHandler : IExceptionHandler
             return true;
         }
 
+        if (exception is DbUpdateConcurrencyException concurrencyEx)
+        {
+            _logger.LogWarning(concurrencyEx, "Optimistic concurrency conflict on {Method} {Path}",
+                httpContext.Request.Method, httpContext.Request.Path);
+
+            var conflict = new ProblemDetails
+            {
+                Status = StatusCodes.Status409Conflict,
+                Title = "Concurrency conflict",
+                Detail = "This record was modified or processed by another user at the same time. Refresh and try again.",
+                Type = "https://httpstatuses.com/409",
+                Instance = httpContext.Request.Path
+            };
+            conflict.Extensions["traceId"] = traceId;
+            conflict.Extensions["code"] = "concurrency_conflict";
+
+            httpContext.Response.StatusCode = StatusCodes.Status409Conflict;
+            await httpContext.Response.WriteAsJsonAsync(conflict, cancellationToken);
+            return true;
+        }
+
+        if (exception is DbUpdateException dbEx && IsUniqueConstraintViolation(dbEx))
+        {
+            _logger.LogWarning(dbEx, "Unique key conflict on {Method} {Path}",
+                httpContext.Request.Method, httpContext.Request.Path);
+
+            var duplicate = new ProblemDetails
+            {
+                Status = StatusCodes.Status409Conflict,
+                Title = "Duplicate code or record",
+                Detail = "A record with the same unique code, tag, or email already exists.",
+                Type = "https://httpstatuses.com/409",
+                Instance = httpContext.Request.Path
+            };
+            duplicate.Extensions["traceId"] = traceId;
+            duplicate.Extensions["code"] = "duplicate_resource";
+
+            httpContext.Response.StatusCode = StatusCodes.Status409Conflict;
+            await httpContext.Response.WriteAsJsonAsync(duplicate, cancellationToken);
+            return true;
+        }
+
         var (statusCode, title, code) = exception switch
         {
             NotFoundException nf => (StatusCodes.Status404NotFound, "Resource not found", nf.Code),
@@ -85,6 +128,36 @@ public sealed class GlobalExceptionHandler : IExceptionHandler
         httpContext.Response.StatusCode = statusCode;
         await httpContext.Response.WriteAsJsonAsync(problemDetails, cancellationToken);
         return true;
+    }
+
+    private static bool IsUniqueConstraintViolation(DbUpdateException exception)
+    {
+        var inner = exception.InnerException;
+        while (inner is not null)
+        {
+            var numberProp = inner.GetType().GetProperty("Number");
+            if (numberProp?.GetValue(inner) is int sqlNum && (sqlNum == 2601 || sqlNum == 2627))
+            {
+                return true;
+            }
+
+            var sqliteCodeProp = inner.GetType().GetProperty("SqliteErrorCode");
+            if (sqliteCodeProp?.GetValue(inner) is int sqliteCode && sqliteCode == 19)
+            {
+                return true;
+            }
+
+            var msg = inner.Message;
+            if (msg.Contains("UNIQUE constraint failed", StringComparison.OrdinalIgnoreCase) ||
+                msg.Contains("duplicate key", StringComparison.OrdinalIgnoreCase))
+            {
+                return true;
+            }
+
+            inner = inner.InnerException;
+        }
+
+        return false;
     }
 
     private static string ToCamelCase(string propertyName)

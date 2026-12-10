@@ -1,18 +1,20 @@
 import { Injectable, inject, signal } from '@angular/core';
-import * as signalR from '@microsoft/signalr';
+import type { HubConnection } from '@microsoft/signalr';
 import { ImportProgressNotification } from '../models/enterprise.models';
 import { AuthService } from './auth.service';
 
 @Injectable({ providedIn: 'root' })
 export class ImportSignalrService {
   private readonly auth = inject(AuthService);
-  private connection: signalR.HubConnection | null = null;
+  private connection: HubConnection | null = null;
 
   readonly connected = signal(false);
   readonly latestProgress = signal<ImportProgressNotification | null>(null);
   readonly latestCompleted = signal<ImportProgressNotification | null>(null);
 
   async start(): Promise<void> {
+    const signalR = await import('@microsoft/signalr');
+
     if (this.connection) {
       if (this.connection.state === signalR.HubConnectionState.Disconnected) {
         await this.connection.start().catch(() => this.connected.set(false));

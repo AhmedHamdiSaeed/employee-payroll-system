@@ -194,20 +194,25 @@ export class AssetsDocumentsComponent {
   });
 
   readonly tourSteps: TourStep[] = [
-    { targetId: 'assets-panel', titleKey: 'assets.title', descriptionKey: 'assets.guideDesc', fallbackTitle: 'Company Equipment & Assets', fallbackDescription: 'Assign company devices to staff and automatically return them to inventory when an employee leaves.' },
-    { targetId: 'eosb-panel', titleKey: 'assets.guideTitle', descriptionKey: 'assets.subtitle', fallbackTitle: 'End-of-Service Gratuity', fallbackDescription: 'Calculate end-of-service benefits based on years of service and separation reason.' }
+    { targetId: 'assets-panel', titleKey: 'tour.assets.1.title', descriptionKey: 'tour.assets.1.desc', fallbackTitle: 'Track Company Equipment & Employee Documents', fallbackDescription: 'Assign company devices to staff and automatically return them to inventory when an employee leaves.' },
+    { targetId: 'eosb-panel', titleKey: 'tour.assets.2.title', descriptionKey: 'tour.assets.2.desc', fallbackTitle: 'End-of-Service Gratuity Calculator', fallbackDescription: 'Calculate end-of-service benefits based on years of service and separation reason.' },
+    { targetId: 'notif-panel', titleKey: 'tour.assets.3.title', descriptionKey: 'tour.assets.3.desc', fallbackTitle: 'Employee Pay Notification History', fallbackDescription: 'View salary disbursement and import completion notifications.' }
   ];
 
   readonly helpTopic = computed<PageHelpTopic>(() => ({
     title: this.i18n.t('assets.title'),
     tips: this.i18n.isRtl()
       ? [
-          'عند أرشفة ملف الموظف تعود جميع الأصول المسلمة له إلى حالة متاح تلقائياً.',
-          'تُحتسب مكافأة نهاية الخدمة بنصف راتب عن كل سنة في أول 5 سنوات وراتب كامل لما بعد ذلك.'
+          'سلّم أجهزة الشركة (الحواسيب والهواتف والشاشات) للموظفين أو أعدها إلى المخزون المتاح بنقرة واحدة.',
+          'عند أرشفة ملف أي موظف في الدليل تعود أصوله المسلمة تلقائياً إلى حالة متاح لتسليمها لموظف آخر.',
+          'استخدم قسم مكافأة نهاية الخدمة لحساب مستحقات انتهاء الخدمة بدقة: نصف راتب سنوياً لأول 5 سنوات وراتب كامل لما بعدها، مع نسب الاستقالة القانونية أو 100% عند إنهاء الخدمة.',
+          'تابع في الجدول السفلي جميع إشعارات صرف الرواتب وإتمام الاستيراد الجماعي المرسلة للموظفين.'
         ]
       : [
-          'Archiving an employee automatically returns their assigned equipment to Available inventory.',
-          'End-of-service gratuity accrues at 0.5 month per year for the first 5 years and 1.0 month per year thereafter.'
+          'Register company laptops, phones, and monitors, assign them to employees, or mark them returned or under maintenance.',
+          'Archiving an employee automatically releases all their assigned company equipment back to Available inventory.',
+          'Use the End-of-Service Calculator to compute severance: 0.5 month salary per year for years 1–5 and 1.0 month per year beyond 5 years (with statutory resignation tiers or 100% for termination).',
+          'Check the Notifications log below to review salary payment alerts and import completion notices.'
         ]
   }));
 

@@ -246,23 +246,23 @@ export class AnalyticsDashboardComponent {
   readonly tourSteps: TourStep[] = [
     {
       targetId: 'analytics-month',
-      titleKey: 'payslip.payPeriod',
-      descriptionKey: 'analytics.guideDesc',
-      fallbackTitle: 'Choose Period',
+      titleKey: 'tour.analytics.1.title',
+      descriptionKey: 'tour.analytics.1.desc',
+      fallbackTitle: 'Select Reporting Month',
       fallbackDescription: 'Approved periods display locked official totals; open months show live estimates.'
     },
     {
       targetId: 'analytics-kpis',
-      titleKey: 'analytics.totalNet',
-      descriptionKey: 'analytics.subtitle',
-      fallbackTitle: 'Payroll Totals',
+      titleKey: 'tour.analytics.2.title',
+      descriptionKey: 'tour.analytics.2.desc',
+      fallbackTitle: 'Company Payroll Summary & Obligations',
       fallbackDescription: 'Review total gross payroll, net payouts, taxes, and social insurance.'
     },
     {
       targetId: 'analytics-depts',
-      titleKey: 'analytics.deptBreakdown',
-      descriptionKey: 'analytics.guideDesc',
-      fallbackTitle: 'Department Allocation',
+      titleKey: 'tour.analytics.3.title',
+      descriptionKey: 'tour.analytics.3.desc',
+      fallbackTitle: 'Department Cost Comparison',
       fallbackDescription: 'See payroll cost breakdown across every department.'
     }
   ];
@@ -271,12 +271,16 @@ export class AnalyticsDashboardComponent {
     title: this.i18n.t('analytics.title'),
     tips: this.i18n.isRtl()
       ? [
-          'إذا كان مسير الشهر معتمداً تظهر الأرقام المعتمدة الرسمية، وإلا تُعرض التقديرات الحالية.',
-          'يعكس توزيع الأقسام الرواتب الإجمالية وصافي الصرف والضرائب لكل قسم.'
+          'اختر أي شهر لمراجعة إجمالي تكلفة الرواتب وصافي الصرف والتزامات الضرائب والتأمين الاجتماعي.',
+          'الأشهر المعتمدة تعرض الأرقام الرسمية المثبتة، بينما تعرض الأشهر المفتوحة التقديرات الحالية شاملة الإضافي والمكافآت.',
+          'يعرض جدول الأقسام وأشرطة التوزيع حصة كل قسم من إجمالي ميزانية الرواتب الشهرية.',
+          'يتم استبعاد الموظفين غير النشطين أو الذين تم تعيينهم بعد الشهر المختار تلقائياً من حسابات الشهر.'
         ]
       : [
-          'Approved periods display locked official totals; open months show current estimates.',
-          'Department bars show each department’s share of total gross payroll.'
+          'Pick any month to review total payroll cost, net disbursement, income tax, and social insurance obligations.',
+          'Months with an approved payroll run display locked official figures, whereas open months show current live estimates.',
+          'Department breakdown rows and share bars compare payroll spending across every team.',
+          'Inactive employees and future hires are automatically excluded from the selected month’s figures.'
         ]
   }));
 

@@ -40,6 +40,7 @@ public sealed class LeaveRequestConfiguration : IEntityTypeConfiguration<LeaveRe
         builder.ToTable("LeaveRequests");
         builder.HasKey(x => x.Id);
         builder.Property(x => x.Id).ValueGeneratedNever();
+        builder.Property(x => x.ConcurrencyStamp).IsConcurrencyToken();
         builder.Property(x => x.LeaveType).HasConversion<string>().HasMaxLength(30);
         builder.Property(x => x.Status).HasConversion<string>().HasMaxLength(30);
         builder.Property(x => x.StartDate).HasColumnType("date");
@@ -104,6 +105,7 @@ public sealed class EmployeeLoanConfiguration : IEntityTypeConfiguration<Employe
         builder.ToTable("EmployeeLoans");
         builder.HasKey(x => x.Id);
         builder.Property(x => x.Id).ValueGeneratedNever();
+        builder.Property(x => x.ConcurrencyStamp).IsConcurrencyToken();
         builder.Property(x => x.Title).IsRequired().HasMaxLength(120);
         builder.Property(x => x.PrincipalAmount).HasColumnType("decimal(18,2)");
         builder.Property(x => x.MonthlyInstallment).HasColumnType("decimal(18,2)");
@@ -160,6 +162,7 @@ public sealed class CompanyAssetConfiguration : IEntityTypeConfiguration<Company
         builder.ToTable("CompanyAssets");
         builder.HasKey(x => x.Id);
         builder.Property(x => x.Id).ValueGeneratedNever();
+        builder.Property(x => x.ConcurrencyStamp).IsConcurrencyToken();
         builder.Property(x => x.AssetTag).IsRequired().HasMaxLength(40);
         builder.HasIndex(x => x.AssetTag).IsUnique();
         builder.Property(x => x.Name).IsRequired().HasMaxLength(120);

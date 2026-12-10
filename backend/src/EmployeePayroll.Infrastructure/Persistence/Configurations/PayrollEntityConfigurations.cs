@@ -49,6 +49,7 @@ public sealed class PayrollRunConfiguration : IEntityTypeConfiguration<PayrollRu
 
         builder.HasKey(r => r.Id);
         builder.Property(r => r.Id).ValueGeneratedNever();
+        builder.Property(r => r.ConcurrencyStamp).IsConcurrencyToken();
 
         builder.Property(r => r.PayPeriod)
             .IsRequired()

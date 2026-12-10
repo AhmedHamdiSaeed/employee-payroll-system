@@ -31,16 +31,19 @@ public interface ILeaveRequestRepository
 public interface IOrganizationRepository
 {
     Task<IReadOnlyList<Branch>> GetBranchesAsync(CancellationToken cancellationToken = default);
+    Task<bool> ExistsBranchCodeAsync(string code, CancellationToken cancellationToken = default);
     Task AddBranchAsync(Branch branch, CancellationToken cancellationToken = default);
     Task<Branch?> GetBranchByIdAsync(Guid id, CancellationToken cancellationToken = default);
     void RemoveBranch(Branch branch);
 
     Task<IReadOnlyList<DepartmentEntity>> GetDepartmentsAsync(CancellationToken cancellationToken = default);
+    Task<bool> ExistsDepartmentCodeAsync(string code, CancellationToken cancellationToken = default);
     Task AddDepartmentAsync(DepartmentEntity department, CancellationToken cancellationToken = default);
     Task<DepartmentEntity?> GetDepartmentByIdAsync(Guid id, CancellationToken cancellationToken = default);
     void RemoveDepartment(DepartmentEntity department);
 
     Task<IReadOnlyList<JobTitleEntity>> GetJobTitlesAsync(CancellationToken cancellationToken = default);
+    Task<bool> ExistsJobTitleCodeAsync(string code, CancellationToken cancellationToken = default);
     Task AddJobTitleAsync(JobTitleEntity jobTitle, CancellationToken cancellationToken = default);
     Task<JobTitleEntity?> GetJobTitleByIdAsync(Guid id, CancellationToken cancellationToken = default);
     void RemoveJobTitle(JobTitleEntity jobTitle);
@@ -72,6 +75,7 @@ public interface IDocumentRepository
 public interface IAssetRepository
 {
     Task<IReadOnlyList<CompanyAsset>> GetAllAsync(Guid? employeeId = null, CancellationToken cancellationToken = default);
+    Task<bool> ExistsByTagAsync(string assetTag, CancellationToken cancellationToken = default);
     Task<CompanyAsset?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default);
     Task AddAsync(CompanyAsset asset, CancellationToken cancellationToken = default);
     void Update(CompanyAsset asset);

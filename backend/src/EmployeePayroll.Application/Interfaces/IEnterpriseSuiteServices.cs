@@ -8,6 +8,7 @@ public interface IImportService
     Task<(string FileName, string ContentType, byte[] Content)> GetEmployeesTemplateAsync(
         int sampleRows = 1,
         string format = "xlsx",
+        bool multiSheet = false,
         CancellationToken cancellationToken = default);
     Task<ImportBatchDto> EnqueueEmployeesImportAsync(
         string fileName,

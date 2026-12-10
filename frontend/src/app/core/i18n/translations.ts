@@ -152,6 +152,7 @@ export const TRANSLATIONS: Record<AppLang, Record<string, string>> = {
     'import.guideDesc': 'Download the formatted Excel template (required columns are marked with a red *), fill in employee rows, and upload. Imports run in the background so you can keep working — we will send you a live notification as soon as your file finishes processing.',
     'import.downloadTemplate': 'Download Excel Template (.xlsx)',
     'import.downloadSample1000': 'Download 1,000-Employee Sample (.xlsx)',
+    'import.downloadFullSeed': 'Download Full System Workbook (1,000 Employees + All Sheets)',
     'import.uploadBtn': 'Upload & Start Import',
     'import.queuedTitle': 'Import Started in Background',
     'import.queuedDesc': 'Your file has been received and is being processed in the background. We will send you an instant notification right here as soon as it finishes.',
@@ -194,7 +195,69 @@ export const TRANSLATIONS: Record<AppLang, Record<string, string>> = {
     'password.title': 'Change Password',
     'password.current': 'Current Password',
     'password.new': 'New Password (min 8 chars)',
-    'password.update': 'Update Password'
+    'password.update': 'Update Password',
+
+    'tour.dir.1.title': 'Add a New Employee & Login Access',
+    'tour.dir.1.desc': 'Click here to open the onboarding form. Enter required details (marked with *), add monthly allowances such as housing or transport, include fixed deductions, and optionally create a personal sign-in account so the employee can view their own payslips and leave requests.',
+    'tour.dir.2.title': 'Search & Filter Your Team',
+    'tour.dir.2.desc': 'Type any employee name, email, or job title, or filter by Department and Active/Inactive status. Adjusting the per-page selector controls how many employees appear per screen.',
+    'tour.dir.3.title': 'Review Compensation Packages',
+    'tour.dir.3.desc': 'This table shows each employee’s role, department, hire date, base monthly salary, total monthly allowances, and current status. Inactive employees are kept on file for past records without receiving new monthly pay.',
+    'tour.dir.4.title': 'View Payslips, Edit, or Archive',
+    'tour.dir.4.desc': 'Use Payslip to open the employee’s itemized monthly salary statement, Edit to update their salary, allowances, bank IBAN, or deductions, and Archive to deactivate an employee when they leave without losing past payroll history.',
+
+    'tour.slip.1.title': 'Choose Pay Month & Print PDF',
+    'tour.slip.1.desc': 'Switch between months to calculate a live estimate for open months or inspect an approved, locked statement from a past month. Use Print / Save PDF to download or print a clean copy.',
+    'tour.slip.2.title': 'Gross Pay, Deductions & Final Net Salary',
+    'tour.slip.2.desc': 'Review Gross Salary (Base Salary plus Allowances and any Overtime or Bonuses), Total Deductions (Income Tax, Social Insurance, Fixed Deductions, Unpaid Leave, and Loan Installments), and the final Net Take-Home Pay.',
+    'tour.slip.3.title': 'Tax Brackets & Monthly Adjustments',
+    'tour.slip.3.desc': 'See exactly how taxable salary is split across each progressive tax tier. While a month is still open, HR can add one-time Overtime, Bonuses, or Unpaid Leave items directly on the payslip.',
+
+    'tour.import.1.title': 'Step 1: Download the Formatted Excel Template',
+    'tour.import.1.desc': 'Download the standard Excel workbook (or the 1,000-employee sample file to test a full upload). Inside Excel, the yellow top banner explains the rules, and the light-blue column headers mark every mandatory field with a red asterisk (*), alongside ready-made dropdown lists.',
+    'tour.import.2.title': 'Step 2: All-Column Checks & Instant Finish Notification',
+    'tour.import.2.desc': 'Choose your Excel or spreadsheet file and click Upload & Start Import. Every column is checked carefully (name, email, hire date, salary, status, branch, manager email, and bank details). Large uploads run smoothly in the background so you can keep working — as soon as the upload finishes, you will automatically receive a live notification right here.',
+    'tour.import.3.title': 'Step 3: Live Progress & Row-by-Row Result Report',
+    'tour.import.3.desc': 'Follow the live progress bar and status (Queued, Processing, Completed) in this table. Once finished, click Download Report to open a detailed file showing exactly which rows were added and the exact reason if any row was skipped.',
+
+    'tour.leaves.1.title': 'Submit & Review Leave Requests',
+    'tour.leaves.1.desc': 'Employees can request Annual, Sick, or Unpaid leave by selecting start and end dates and writing a short reason. When HR or a Department Manager approves an Unpaid leave request, the system automatically calculates the unpaid days (Base Salary ÷ 30 × days) and adds that deduction to the matching month’s payroll.',
+    'tour.leaves.2.title': 'Official Company Public Holidays',
+    'tour.leaves.2.desc': 'Maintain your organization’s holiday calendar here. Recurring annual holidays remain visible to every employee for planning leave dates accurately.',
+
+    'tour.org.1.title': 'Standardize Branches, Departments & Job Titles',
+    'tour.org.1.desc': 'Define your company branches with cities and countries, departments with cost centers, and official job titles using short codes. These lists keep employee records consistent and power Excel dropdown menus.',
+    'tour.org.2.title': 'Company Reporting Hierarchy',
+    'tour.org.2.desc': 'Automatically displays managers and the employees reporting to them so HR and department leads can view team reporting lines at a glance.',
+
+    'tour.loans.1.title': 'Issue Employee Loans & Salary Advances',
+    'tour.loans.1.desc': 'HR or Payroll staff can record an advance by selecting the employee, loan title, total amount, monthly installment, and the start month. Monthly installments cannot exceed the total loan amount.',
+    'tour.loans.2.title': 'Automatic Monthly Deductions & Balances',
+    'tour.loans.2.desc': 'Active loans are automatically deducted on each monthly payslip starting from the chosen month. Whenever a monthly payroll run is finalized, the remaining balance drops automatically until the loan reaches zero and closes as Paid Off.',
+
+    'tour.assets.1.title': 'Track Company Equipment & Employee Documents',
+    'tour.assets.1.desc': 'Assign laptops, phones, or monitors to employees and record when devices are returned or under maintenance. When an employee is archived, their assigned equipment automatically returns to Available. Use the Documents tab to log contracts, IDs, and expiry dates.',
+    'tour.assets.2.title': 'End-of-Service Gratuity Calculator',
+    'tour.assets.2.desc': 'Select any employee, separation date, and reason (Resignation or Termination) to calculate severance pay: 0.5 month salary per year for the first 5 years and 1.0 month per year after 5 years, applying resignation service tiers (0% under 2 yrs, 1/3 for 2–5 yrs, 2/3 for 5–10 yrs, 100% at 10+ yrs or on termination).',
+    'tour.assets.3.title': 'Employee Pay Notification History',
+    'tour.assets.3.desc': 'View notifications automatically created when monthly payrolls are finalized, marked paid, or when bulk imports finish processing.',
+
+    'tour.analytics.1.title': 'Select Reporting Month',
+    'tour.analytics.1.desc': 'Switch between months to inspect payroll spending. Approved past months show official locked figures, while open months reflect current live estimates including active adjustments.',
+    'tour.analytics.2.title': 'Company Payroll Summary & Obligations',
+    'tour.analytics.2.desc': 'Monitor active staff count, total gross payroll, final net salaries to pay out, average net salary, total income tax, and total social insurance obligations.',
+    'tour.analytics.3.title': 'Department Cost Comparison',
+    'tour.analytics.3.desc': 'Compare headcount, gross pay, net disbursement, taxes, and insurance costs side-by-side across every department with visual share bars.',
+
+    'tour.runs.1.title': 'Step 1: Prepare or Refresh Monthly Draft',
+    'tour.runs.1.desc': 'Pick a month and click Prepare / Recalculate Draft to calculate pay for all eligible active employees (including pro-rated mid-month hires, allowances, monthly adjustments, and active loan installments). You can refresh a Draft anytime before review.',
+    'tour.runs.2.title': 'Step 2: Review, Approve, Export & Confirm Payment',
+    'tour.runs.2.desc': 'Follow the approval workflow: Mark Reviewed for verification, then Finalize to lock payslip numbers and update loan balances. Once finalized, download bank transfer spreadsheets (WPS / bank file), print all payslips as PDF, and click Mark Paid after salaries are transferred.',
+
+    'tour.settings.1.title': 'Configure Currency, Insurance & Tax Brackets',
+    'tour.settings.1.desc': 'Adjust company currency, social insurance percentage and maximum monthly cap, and progressive income tax tiers. Leave the upper limit empty on your highest bracket to cover all higher incomes. Changes apply immediately to open months while past approved payrolls stay unchanged.',
+    'tour.settings.2.title': 'Complete Activity & Compliance Log',
+    'tour.settings.2.desc': 'Review who added or updated employees, adjusted salaries, approved leaves, finalized payroll runs, or changed payroll rules along with exact dates and details.'
   },
   ar: {
     'brand.name': 'PayrollPro',
@@ -347,6 +410,7 @@ export const TRANSLATIONS: Record<AppLang, Record<string, string>> = {
     'import.guideDesc': 'نزّل قالب Excel المنسق (الحقول الإلزامية مميزة بنجمة حمراء *)، عبّئ الصفوف ثم ارفعه. تتم المعالجة في الخلفية ويمكنك متابعة عملك وسنرسل لك إشعاراً فورياً بمجرد الانتهاء.',
     'import.downloadTemplate': 'تنزيل قالب Excel (.xlsx)',
     'import.downloadSample1000': 'تنزيل عينة 1000 موظف (.xlsx)',
+    'import.downloadFullSeed': 'تنزيل ملف النظام الشامل (1000 موظف + كافة الصفحات)',
     'import.uploadBtn': 'رفع وبدء الاستيراد',
     'import.queuedTitle': 'بدأ الاستيراد في الخلفية',
     'import.queuedDesc': 'تم استلام الملف وجارٍ معالجته في الخلفية. سنرسل لك إشعاراً فورياً هنا بمجرد انتهاء العملية.',
@@ -389,7 +453,69 @@ export const TRANSLATIONS: Record<AppLang, Record<string, string>> = {
     'password.title': 'تغيير كلمة المرور',
     'password.current': 'كلمة المرور الحالية',
     'password.new': 'كلمة المرور الجديدة (8 أحرف على الأقل)',
-    'password.update': 'تحديث كلمة المرور'
+    'password.update': 'تحديث كلمة المرور',
+
+    'tour.dir.1.title': 'إضافة موظف جديد وحساب دخول',
+    'tour.dir.1.desc': 'اضغط هنا لفتح نموذج تسجيل الموظف. أدخل البيانات الإلزامية المميزة بـ (*)، وأضف البدلات الشهرية مثل السكن والمواصلات والاستقطاعات الثابتة، ويمكنك أيضاً إنشاء حساب دخول ليتمكن الموظف من عرض قسائم راتبه وتقديم طلبات الإجازة.',
+    'tour.dir.2.title': 'البحث والتصفية السريعة',
+    'tour.dir.2.desc': 'ابحث بالاسم أو البريد الإلكتروني أو المسمى الوظيفي، أو صفِّ القائمة حسب القسم وحالة الموظف (نشط / غير نشط)، كما يمكنك تغيير عدد السجلات المعروضة في الصفحة.',
+    'tour.dir.3.title': 'استعراض الرواتب وحالة الموظفين',
+    'tour.dir.3.desc': 'يعرض هذا الجدول المسمى الوظيفي والقسم وتاريخ التعيين والراتب الأساسي وإجمالي البدلات والحالة الوظيفية. الموظف غير النشط يُحفظ سجله التاريخي دون احتساب رواتب جديدة له.',
+    'tour.dir.4.title': 'قسيمة الراتب والتعديل والأرشفة',
+    'tour.dir.4.desc': 'افتح قسيمة الراتب الشهرية المفصلة، أو اضغط تعديل لتحديث الراتب والبدلات والحساب البنكي، أو أرشِف الموظف عند انتهاء خدمته مع الاحتفاظ بكامل سجل رواتبه السابقة.',
+
+    'tour.slip.1.title': 'اختيار الشهر والطباعة بصيغة PDF',
+    'tour.slip.1.desc': 'اختر أي شهر للاطلاع على احتساب الراتب الحالي أو استعراض كشف راتب معتمد ومثبت من شهر سابق، واضغط طباعة / حفظ PDF لاستخراج نسخة رسمية للطباعة أو الأرشفة.',
+    'tour.slip.2.title': 'ملخص الاستحقاقات والاستقطاعات وصافي الراتب',
+    'tour.slip.2.desc': 'قارن بين إجمالي الراتب (الأساسي والبدلات والعمل الإضافي والمكافآت)، وإجمالي الاستقطاعات (الضريبة والتأمين الاجتماعي والاستقطاعات الثابتة وإجازات دون راتب وأقساط السلف)، وصافي الراتب النهائي المستحق.',
+    'tour.slip.3.title': 'شرائح الضريبة والتعديلات الشهرية',
+    'tour.slip.3.desc': 'يعرض هذا القسم كيفية تقسيم الدخل الخاضع للضريبة عبر الشرائح التصاعدية خطوة بخطوة. وطالما أن الشهر مفتوح، يمكن للموارد البشرية إضافة ساعات إضافية أو مكافآت أو خصم إجازة دون راتب.',
+
+    'tour.import.1.title': 'الخطوة 1: تنزيل قالب Excel المنسق',
+    'tour.import.1.desc': 'نزّل قالب Excel المنسق (أو ملف العينة الجاهز الذي يضم 1000 موظف حقيقي للتجربة). يوضح الشريط الأصفر العلوي قواعد التعبئة، ويميز الصف الأزرق كل حقل إلزامي بنجمة حمراء (*)، مع قوائم اختيار جاهزة للأقسام والفروع والحالة.',
+    'tour.import.2.title': 'الخطوة 2: فحص كافة الأعمدة والإشعار الفوري عند الانتهاء',
+    'tour.import.2.desc': 'اختر ملف Excel أو جدول البيانات واضغط رفع وبدء الاستيراد. يتم التحقق من كافة الأعمدة تلقائياً (الاسم، البريد، تاريخ التعيين، الراتب، الحالة، الفرع، المدير المباشر، والحساب البنكي). تعمل المعالجة في الخلفية لتواصل عملك، وفور الانتهاء سيصلك تنبيه مباشر في أيقونة الجرس بالأعلى وعلى الشاشة.',
+    'tour.import.3.title': 'الخطوة 3: متابعة الحالة وتنزيل تقرير النتائج',
+    'tour.import.3.desc': 'تابع شريط التقدم وحالة العملية لحظياً (قيد الانتظار، جاري المعالجة، مكتمل) في سجل العمليات، ثم نزّل تقرير النتائج التفصيلي لمعرفة الصفوف المضافة وأسباب استبعاد أي صف غير صالح.',
+
+    'tour.leaves.1.title': 'تقديم ومراجعة طلبات الإجازات',
+    'tour.leaves.1.desc': 'يختار الموظف نوع الإجازة (سنوية، مرضية، أو دون راتب) وتاريخ البداية والنهاية مع السبب. عند اعتماد إجازة دون راتب من قبل الموارد البشرية أو مدير القسم، يخصم النظام تلقائياً قيمة الأيام غير المدفوعة (الراتب الأساسي ÷ 30 × عدد الأيام) في مسير الشهر نفسه.',
+    'tour.leaves.2.title': 'جدول العطلات الرسمية',
+    'tour.leaves.2.desc': 'أضف وتابع العطلات الرسمية السنوية والثابتة للشركة لتظهر بوضوح أمام جميع الموظفين عند التخطيط لإجازاتهم.',
+
+    'tour.org.1.title': 'إعداد الفروع والأقسام والمسميات الوظيفية',
+    'tour.org.1.desc': 'عرّف فروع الشركة مع المدن والدول، والأقسام مع مراكز التكلفة، والمسميات الوظيفية برموز قصيرة واضحة لتوحيد بيانات الموظفين وتغذية قوائم الاختيار في النظام وقوالب Excel.',
+    'tour.org.2.title': 'مخطط الهيكل التنظيمي والتسلسل الإداري',
+    'tour.org.2.desc': 'يعرض تلقائياً المديرين المباشرين والموظفين التابعين لكل مدير لتوضيح خطوط الإشراف عبر جميع الأقسام.',
+
+    'tour.loans.1.title': 'منح السلف والقروض للموظفين',
+    'tour.loans.1.desc': 'يمكن للموارد البشرية أو مسؤول الرواتب تسجيل سلفة باختيار الموظف، عنوان السلفة، المبلغ الإجمالي، القسط الشهري، وشهر بدء الاستقطاع (بحيث لا يتجاوز القسط إجمالي المبلغ).',
+    'tour.loans.2.title': 'الاستقطاع الشهري التلقائي ومتابعة الرصيد',
+    'tour.loans.2.desc': 'يُخصم القسط الشهري تلقائياً من قسيمة راتب الموظف بدءاً من شهر البداية، وعند اعتماد مسير الرواتب الشهري ينخفض الرصيد المتبقي تلقائياً حتى يصل إلى الصفر وتُغلق السلفة كمسددة.',
+
+    'tour.assets.1.title': 'متابعة عهد الشركة ووثائق الموظفين',
+    'tour.assets.1.desc': 'سجّل تسليم الأجهزة والمعدات للموظفين وتابع إرجاعها أو وضعها في الصيانة؛ وعند أرشفة أي موظف تعود أصوله تلقائياً إلى المخزون المتاح. كما يمكنك حفظ العقود والهويات وتواريخ انتهائها.',
+    'tour.assets.2.title': 'حاسبة مكافأة نهاية الخدمة',
+    'tour.assets.2.desc': 'اختر الموظف وتاريخ انتهاء الخدمة والسبب (استقالة أو إنهاء خدمة) لحساب المكافأة: نصف راتب عن كل سنة في أول 5 سنوات وراتب كامل لما بعد ذلك، مع تطبيق نسب الاستقالة (0% لأقل من سنتين، ثلث من 2–5 سنوات، ثلثان من 5–10 سنوات، و100% بعد 10 سنوات أو عند إنهاء الخدمة).',
+    'tour.assets.3.title': 'سجل إشعارات صرف الرواتب',
+    'tour.assets.3.desc': 'استعرض الإشعارات المُنشأة تلقائياً عند اعتماد وصرف مسيرات الرواتب أو عند اكتمال استيراد البيانات.',
+
+    'tour.analytics.1.title': 'اختيار الشهر المالي',
+    'tour.analytics.1.desc': 'بدّل بين الأشهر لمقارنة التكاليف؛ الأشهر المعتمدة تعرض الأرقام الرسمية المثبتة بينما تعرض الأشهر المفتوحة التقديرات الحية الحالية شاملة التعديلات النشطة.',
+    'tour.analytics.2.title': 'ملخص تكاليف الرواتب والالتزامات',
+    'tour.analytics.2.desc': 'تابع عدد الموظفين النشطين وإجمالي الرواتب وصافي الصرف ومتوسط الراتب الصافي والتزامات ضريبة الدخل والتأمين الاجتماعي.',
+    'tour.analytics.3.title': 'توزيع النفقات حسب القسم',
+    'tour.analytics.3.desc': 'قارن عدد الموظفين وتكاليف الرواتب والضرائب والتأمينات بين جميع الأقسام مع مؤشرات النسبة المئوية لكل قسم.',
+
+    'tour.runs.1.title': 'الخطوة 1: إعداد أو تحديث مسودة الشهر',
+    'tour.runs.1.desc': 'اختر الشهر واضغط إعداد / إعادة احتساب المسودة لحساب رواتب جميع الموظفين النشطين المستحقين شاملة التعيين الجزئي خلال الشهر والبدلات والتعديلات وأقساط السلف. يمكنك تحديث المسودة في أي وقت قبل المراجعة.',
+    'tour.runs.2.title': 'الخطوة 2: المراجعة والاعتماد وتصدير التحويل البنكي',
+    'tour.runs.2.desc': 'اتبع خطوات الاعتماد: اضغط اعتماد المراجعة ثم اعتماد المسير لتثبيت القسائم وتحديث أرصدة السلف. بعدها يمكنك تنزيل ملفات التحويل البنكي (WPS وجدول الرواتب) وطباعة جميع القسائم ثم تأكيد الصرف.',
+
+    'tour.settings.1.title': 'تعديل العملة والتأمين الاجتماعي وشرائح الضريبة',
+    'tour.settings.1.desc': 'عدّل عملة النظام ونسبة وسقف التأمين الاجتماعي وشرائح ضريبة الدخل التصاعدية (اترك الحد الأعلى للشريحة الأخيرة فارغاً لتشمل أي دخل أعلى). تسري التغييرات على الأشهر المفتوحة دون المساس بالمسيرات المعتمدة سابقاً.',
+    'tour.settings.2.title': 'سجل العمليات والرقابة الشامل',
+    'tour.settings.2.desc': 'راجع جميع التغييرات التي تمت في النظام مثل إضافة أو تعديل الموظفين واعتماد الإجازات ومسيرات الرواتب وتعديل القواعد مع اسم المنفذ والتوقيت.'
   }
 };
 

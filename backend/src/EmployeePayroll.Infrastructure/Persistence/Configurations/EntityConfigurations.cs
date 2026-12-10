@@ -12,6 +12,7 @@ public sealed class EmployeeConfiguration : IEntityTypeConfiguration<Employee>
 
         builder.HasKey(e => e.Id);
         builder.Property(e => e.Id).ValueGeneratedNever();
+        builder.Property(e => e.ConcurrencyStamp).IsConcurrencyToken();
 
         builder.Property(e => e.FullName)
             .IsRequired()

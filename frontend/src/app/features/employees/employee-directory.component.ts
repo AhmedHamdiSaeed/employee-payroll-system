@@ -57,30 +57,30 @@ export class EmployeeDirectoryComponent {
   readonly tourSteps: TourStep[] = [
     {
       targetId: 'dir-add-btn',
-      titleKey: 'dir.addEmployee',
-      descriptionKey: 'empForm.subtitle',
-      fallbackTitle: 'Add New Employees',
+      titleKey: 'tour.dir.1.title',
+      descriptionKey: 'tour.dir.1.desc',
+      fallbackTitle: 'Add a New Employee & Login Access',
       fallbackDescription: 'Create employee profiles with base salary, allowances, deductions, and optional portal login credentials.'
     },
     {
       targetId: 'dir-filters',
-      titleKey: 'dir.search',
-      descriptionKey: 'dir.guideDesc',
-      fallbackTitle: 'Search & Filter Directory',
+      titleKey: 'tour.dir.2.title',
+      descriptionKey: 'tour.dir.2.desc',
+      fallbackTitle: 'Search & Filter Your Team',
       fallbackDescription: 'Filter employees by name, email, department, or Active/Inactive status.'
     },
     {
       targetId: 'dir-table',
-      titleKey: 'dir.title',
-      descriptionKey: 'dir.subtitle',
-      fallbackTitle: 'Compensation Overview',
+      titleKey: 'tour.dir.3.title',
+      descriptionKey: 'tour.dir.3.desc',
+      fallbackTitle: 'Review Compensation Packages',
       fallbackDescription: 'Inspect base monthly salaries, fixed allowances, hire dates, and employment status.'
     },
     {
       targetId: 'dir-row-actions',
-      titleKey: 'dir.colActions',
-      descriptionKey: 'payslip.guideDesc',
-      fallbackTitle: 'Payslips & Record Actions',
+      titleKey: 'tour.dir.4.title',
+      descriptionKey: 'tour.dir.4.desc',
+      fallbackTitle: 'View Payslips, Edit, or Archive',
       fallbackDescription: 'Open an employee monthly payslip, edit their compensation, or archive inactive records.'
     }
   ];
@@ -89,14 +89,16 @@ export class EmployeeDirectoryComponent {
     title: this.i18n.t('dir.helpTitle'),
     tips: this.i18n.isRtl()
       ? [
-          'استخدم شريط البحث والتصفية للعثور بسرعة على الموظفين حسب الاسم أو البريد أو القسم.',
-          'عند إضافة موظف جديد يمكنك تفعيل خيار إنشاء حساب دخول ذاتي لإصدار كلمة مرور له.',
-          'أرشفة الموظف تحوله إلى حالة غير نشط مع الاحتفاظ بسجل رواتبه السابقة.'
+          'استخدم شريط البحث والتصفية للوصول السريع إلى الموظفين حسب الاسم أو البريد أو القسم أو الحالة.',
+          'عند إضافة موظف جديد، تُميّز الحقول الإلزامية بنجمة (*) مع إمكانية إضافة البدلات الخاضعة أو المعفاة من الضريبة والبيانات البنكية.',
+          'تفعيل خيار إنشاء حساب دخول ذاتي يمنح الموظف صلاحية الاطلاع على قسائم راتبه وتقديم طلبات الإجازة بنفسه فقط.',
+          'أرشفة الموظف تجعل حالته غير نشط وتُرجع عُهد الشركة المسلمة له إلى متاح تلقائياً مع حفظ سجل رواتبه السابقة.'
         ]
       : [
-          'Use search and department/status filters to locate employee records quickly.',
-          'When adding a new employee, turn on portal login creation to set up their self-service account.',
-          'Archiving an employee marks them Inactive while keeping their past payroll history.'
+          'Search and filter by name, email, job title, department, or Active/Inactive status at any time.',
+          'When adding an employee, required fields are marked with an asterisk (*), and you can enter allowances, fixed deductions, and bank details.',
+          'Enabling self-service portal login gives the employee secure access to view only their own payslips and submit leave requests.',
+          'Archiving an employee marks them Inactive, automatically returns any assigned company equipment to Available, and keeps their historical payslips intact.'
         ]
   }));
 

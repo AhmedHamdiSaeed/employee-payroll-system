@@ -150,16 +150,16 @@ export class OrganizationComponent {
   readonly tourSteps: TourStep[] = [
     {
       targetId: 'org-masters',
-      titleKey: 'org.title',
-      descriptionKey: 'org.guideDesc',
-      fallbackTitle: 'Company Structure Setup',
+      titleKey: 'tour.org.1.title',
+      descriptionKey: 'tour.org.1.desc',
+      fallbackTitle: 'Standardize Branches, Departments & Job Titles',
       fallbackDescription: 'Maintain standardized Branches, Departments with cost centers, and Job Titles across your company.'
     },
     {
       targetId: 'org-chart',
-      titleKey: 'org.subtitle',
-      descriptionKey: 'org.guideDesc',
-      fallbackTitle: 'Reporting Hierarchy',
+      titleKey: 'tour.org.2.title',
+      descriptionKey: 'tour.org.2.desc',
+      fallbackTitle: 'Company Reporting Hierarchy',
       fallbackDescription: 'View managers and direct reporting lines across active teams.'
     }
   ];
@@ -168,12 +168,16 @@ export class OrganizationComponent {
     title: this.i18n.t('org.title'),
     tips: this.i18n.isRtl()
       ? [
-          'تستخدم الفروع والأقسام والمسميات الوظيفية رموزاً قصيرة موحدة لتنظيم العمل.',
-          'يعرض مخطط الهيكل التنظيمي الموظفين النشطين وتسلسل المديرين المباشرين.'
+          'أنشئ فروع الشركة ومدنها ودولها لتوزيع الموظفين عليها بدقة.',
+          'عرّف الأقسام مع رموز مراكز التكلفة لتسهيل متابعة ميزانيات الرواتب لكل قسم.',
+          'المسميات الوظيفية والفروع والأقسام المسجلة هنا تظهر تلقائياً في قوائم الاختيار داخل قالب الاستيراد في Excel.',
+          'يعرض الهيكل التنظيمي بالأسفل المديرين والموظفين التابعين لهم بناءً على ربط المدير المباشر لكل موظف.'
         ]
       : [
-          'Branches, Departments, and Job Titles use unique short codes for easy organization.',
-          'The reporting chart below displays active employees under their direct managers.'
+          'Define office branches with city and country details so staff are clearly grouped by location.',
+          'Assign short cost-center codes to departments to keep financial reporting organized.',
+          'All Branches, Departments, and Job Titles configured here automatically appear inside Excel import dropdown lists.',
+          'The Reporting Chart below automatically organizes active employees under their assigned direct managers.'
         ]
   }));
 

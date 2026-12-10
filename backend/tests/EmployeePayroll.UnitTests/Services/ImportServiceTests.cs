@@ -17,6 +17,12 @@ public sealed class ImportServiceTests
     private readonly IImportBatchRepository _importRepo = Substitute.For<IImportBatchRepository>();
     private readonly IEmployeeRepository _employeeRepo = Substitute.For<IEmployeeRepository>();
     private readonly IOrganizationRepository _orgRepo = Substitute.For<IOrganizationRepository>();
+    private readonly IHolidayRepository _holidayRepo = Substitute.For<IHolidayRepository>();
+    private readonly ILeaveRequestRepository _leaveRepo = Substitute.For<ILeaveRequestRepository>();
+    private readonly ILoanRepository _loanRepo = Substitute.For<ILoanRepository>();
+    private readonly IDocumentRepository _docRepo = Substitute.For<IDocumentRepository>();
+    private readonly IAssetRepository _assetRepo = Substitute.For<IAssetRepository>();
+    private readonly IPayrollAdjustmentRepository _adjRepo = Substitute.For<IPayrollAdjustmentRepository>();
     private readonly INotificationRepository _notifRepo = Substitute.For<INotificationRepository>();
     private readonly IImportBackgroundScheduler _scheduler = Substitute.For<IImportBackgroundScheduler>();
     private readonly IImportProgressNotifier _notifier = Substitute.For<IImportProgressNotifier>();
@@ -28,6 +34,12 @@ public sealed class ImportServiceTests
         _importRepo,
         _employeeRepo,
         _orgRepo,
+        _holidayRepo,
+        _leaveRepo,
+        _loanRepo,
+        _docRepo,
+        _assetRepo,
+        _adjRepo,
         _notifRepo,
         _scheduler,
         _notifier,
@@ -50,28 +62,37 @@ public sealed class ImportServiceTests
     }
 
     [Fact]
-    public async Task GetEmployeesTemplateAsync_With1000Rows_ShouldProduceStyledExcelWithRealisticDataAndRedRequiredStars()
+    public async Task GetEmployeesTemplateAsync_With1000RowsAndMultiSheet_ShouldProduceAllStyledSheetsWithRealisticDataAndRedRequiredStars()
     {
         var sut = CreateSut();
 
-        var (fileName, contentType, content) = await sut.GetEmployeesTemplateAsync(1000, "xlsx");
+        var (fileName, contentType, content) = await sut.GetEmployeesTemplateAsync(1000, "xlsx", multiSheet: true);
 
-        fileName.Should().Be("employees-sample-1000.xlsx");
+        fileName.Should().Be("payrollpro-full-seed-1000.xlsx");
         contentType.Should().Be(ImportService.ExcelContentType);
 
         using var ms = new MemoryStream(content);
         using var wb = new XLWorkbook(ms);
-        var ws = wb.Worksheet("Employees");
 
-        ws.LastRowUsed()!.RowNumber().Should().Be(1003);
-        ws.Cell(1, 1).Style.Fill.BackgroundColor.Color.ToArgb().Should().Be(XLColor.FromHtml("#FFF9C4").Color.ToArgb());
-        ws.Cell(3, 1).Style.Fill.BackgroundColor.Color.ToArgb().Should().Be(XLColor.FromHtml("#D9E1F2").Color.ToArgb());
+        string[] expectedSheets =
+        [
+            "Branches", "Departments", "JobTitles", "Employees",
+            "PublicHolidays", "LeaveRequests", "EmployeeLoans",
+            "CompanyAssets", "EmployeeDocuments", "PayrollAdjustments", "Lookups"
+        ];
+        wb.Worksheets.Select(w => w.Name).Should().Contain(expectedSheets);
 
-        var requiredHeadersWithStar = Enumerable.Range(1, 7)
-            .Count(c => ws.Cell(3, c).GetRichText().Any(rt => rt.Text.Contains('*') && rt.FontColor.Color.ToArgb() == XLColor.Red.Color.ToArgb()));
-        requiredHeadersWithStar.Should().Be(7);
+        foreach (var sheetName in expectedSheets.Where(s => s != "Lookups"))
+        {
+            var ws = wb.Worksheet(sheetName);
+            ws.Cell(1, 1).Style.Fill.BackgroundColor.Color.ToArgb().Should().Be(XLColor.FromHtml("#FFF9C4").Color.ToArgb());
+            ws.Cell(3, 1).Style.Fill.BackgroundColor.Color.ToArgb().Should().Be(XLColor.FromHtml("#D9E1F2").Color.ToArgb());
+            ws.Cell(3, 1).GetRichText().Should().Contain(rt => rt.Text.Contains('*') && rt.FontColor.Color.ToArgb() == XLColor.Red.Color.ToArgb());
+        }
 
-        var sampledNames = Enumerable.Range(4, 25).Select(r => ws.Cell(r, 1).GetString()).ToList();
+        var empWs = wb.Worksheet("Employees");
+        empWs.LastRowUsed()!.RowNumber().Should().Be(1003);
+        var sampledNames = Enumerable.Range(4, 25).Select(r => empWs.Cell(r, 1).GetString()).ToList();
         sampledNames.Should().OnlyContain(n => !n.StartsWith("Employee ", StringComparison.OrdinalIgnoreCase));
         sampledNames.Distinct().Count().Should().BeGreaterThan(15);
     }
@@ -123,4 +144,3 @@ public sealed class ImportServiceTests
             Arg.Any<CancellationToken>());
     }
 }
-

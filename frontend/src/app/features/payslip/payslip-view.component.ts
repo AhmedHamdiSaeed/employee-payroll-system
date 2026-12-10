@@ -60,23 +60,23 @@ export class PayslipViewComponent {
   readonly tourSteps: TourStep[] = [
     {
       targetId: 'slip-period-picker',
-      titleKey: 'payslip.payPeriod',
-      descriptionKey: 'payslip.guideDesc',
-      fallbackTitle: 'Select Pay Period',
+      titleKey: 'tour.slip.1.title',
+      descriptionKey: 'tour.slip.1.desc',
+      fallbackTitle: 'Choose Pay Month & Print PDF',
       fallbackDescription: 'Pick any month to calculate a live payslip or view a locked approved statement.'
     },
     {
       targetId: 'slip-kpi',
-      titleKey: 'payslip.netPay',
-      descriptionKey: 'payslip.gross',
-      fallbackTitle: 'Compensation Summary',
+      titleKey: 'tour.slip.2.title',
+      descriptionKey: 'tour.slip.2.desc',
+      fallbackTitle: 'Gross Pay, Deductions & Final Net Salary',
       fallbackDescription: 'Compare Gross Salary, Total Deductions, and final Net Take-Home Pay.'
     },
     {
       targetId: 'slip-tax-tiers',
-      titleKey: 'payslip.taxSchedule',
-      descriptionKey: 'payslip.taxableIncome',
-      fallbackTitle: 'Tax Bracket Breakdown',
+      titleKey: 'tour.slip.3.title',
+      descriptionKey: 'tour.slip.3.desc',
+      fallbackTitle: 'Tax Brackets & Monthly Adjustments',
       fallbackDescription: 'See clearly how taxable earnings are calculated across each tax bracket.'
     }
   ];
@@ -85,14 +85,16 @@ export class PayslipViewComponent {
     title: this.i18n.t('payslip.title'),
     tips: this.i18n.isRtl()
       ? [
-          'الموظفون المعينون خلال الشهر يُحتسب راتبهم الأساسي بنسبة عدد الأيام الفعلية.',
-          'عند اعتماد مسير الرواتب الشهري تصبح القسيمة مثبتة ولا تتأثر بأي تعديل لاحق.',
-          'يمكن لمدير الموارد البشرية إضافة عمل إضافي أو مكافآت أو خصم إجازة دون راتب لكل شهر.'
+          'إذا تم تعيين الموظف بعد اليوم الأول من الشهر يُحتسب راتبه الأساسي تلقائياً بنسبة عدد الأيام الفعلية في الشهر.',
+          'يُحتسب التأمين الاجتماعي كنسبة مئوية من الراتب الأساسي حتى السقف الشهري المحدد في الإعدادات.',
+          'تُقتطع ضريبة الدخل عبر شرائح تصاعدية على الدخل الخاضع للضريبة فقط (الراتب الأساسي + البدلات الخاضعة + الإضافي/المكافآت).',
+          'بمجرد اعتماد مسير الرواتب الشهري تصبح القسيمة مثبتة، وتُحسم تلقائياً أي أقساط سلف نشطة أو إجازات دون راتب.'
         ]
       : [
-          'Mid-month hires are automatically calculated proportionally based on calendar days worked in their first month.',
-          'Once a monthly Payroll Run is approved, its payslip figures stay locked against later rate changes.',
-          'HR can add monthly Overtime, Bonuses, or Unpaid Leave items below before the month is locked.'
+          'Employees hired mid-month automatically receive proportional base pay according to the remaining calendar days in their start month.',
+          'Social Insurance is calculated as a configured percentage of base salary up to the maximum monthly cap.',
+          'Income tax applies progressively across configured tax brackets on taxable income (Base Salary plus taxable allowances and adjustment earnings).',
+          'Once the monthly payroll run is finalized, the payslip is permanently locked, and active loan installments or approved unpaid leave deductions are clearly itemized.'
         ]
   }));
 

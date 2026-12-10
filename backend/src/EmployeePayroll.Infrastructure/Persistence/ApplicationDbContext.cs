@@ -36,4 +36,25 @@ public sealed class ApplicationDbContext : DbContext, IUnitOfWork
         base.OnModelCreating(modelBuilder);
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(ApplicationDbContext).Assembly);
     }
+
+    public override Task<int> SaveChangesAsync(CancellationToken cancellationToken = default)
+    {
+        foreach (var entry in ChangeTracker.Entries<IConcurrencyAware>())
+        {
+            if (entry.State == EntityState.Added)
+            {
+                if (entry.Entity.ConcurrencyStamp == Guid.Empty)
+                {
+                    entry.Entity.ConcurrencyStamp = Guid.NewGuid();
+                }
+            }
+            else if (entry.State == EntityState.Modified)
+            {
+                entry.OriginalValues[nameof(IConcurrencyAware.ConcurrencyStamp)] = entry.Entity.ConcurrencyStamp;
+                entry.Entity.ConcurrencyStamp = Guid.NewGuid();
+            }
+        }
+
+        return base.SaveChangesAsync(cancellationToken);
+    }
 }

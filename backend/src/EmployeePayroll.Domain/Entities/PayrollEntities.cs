@@ -1,4 +1,5 @@
 using EmployeePayroll.Domain.Enums;
+using EmployeePayroll.Domain.Interfaces;
 
 namespace EmployeePayroll.Domain.Entities;
 
@@ -15,9 +16,10 @@ public class PayrollAdjustment
     public Employee Employee { get; set; } = null!;
 }
 
-public class PayrollRun
+public class PayrollRun : IConcurrencyAware
 {
     public Guid Id { get; set; }
+    public Guid ConcurrencyStamp { get; set; } = Guid.NewGuid();
     public string PayPeriod { get; set; } = string.Empty; // yyyy-MM
     public PayrollRunStatus Status { get; set; } = PayrollRunStatus.Draft;
     public int EmployeeCount { get; set; }

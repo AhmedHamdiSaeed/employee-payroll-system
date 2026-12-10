@@ -16,11 +16,13 @@ public sealed class ImportsController(IImportService importService) : Controller
     public async Task<IActionResult> DownloadTemplate(
         [FromQuery] int sampleRows = 1,
         [FromQuery] string format = "xlsx",
+        [FromQuery] bool multiSheet = false,
         CancellationToken cancellationToken = default)
     {
         var (fileName, contentType, content) = await importService.GetEmployeesTemplateAsync(
             sampleRows,
             format,
+            multiSheet,
             cancellationToken);
         return File(content, contentType, fileName);
     }

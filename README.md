@@ -198,11 +198,13 @@ To add permanent startup seed records for any module:
    ```
    *(If seeding locally without Docker, drop/recreate `EmployeePayrollDb` or add a conditional check for your new record key/tag so `SeedAsync` inserts missing items on an existing database.)*
 
-### 3. How to Seed 1,000+ Employees via Excel & Background Import (`/import`)
-1. Open the web app and sign in as **HR Admin** (`hr@payrollpro.local`) or **Payroll Clerk** (`clerk@payrollpro.local`), then navigate to **Bulk Import** (`/import`).
-2. Either upload the pre-generated realistic 1,000-employee workbook at [`samples/employees-sample-1000.xlsx`](samples/employees-sample-1000.xlsx), or click **Download 1,000-Employee Sample (.xlsx)** / **Download Excel Template (.xlsx)**.
-3. In Excel, required columns are highlighted in the light-blue header row with a **red asterisk (`*`)**: `FullName *`, `Email *`, `JobTitle *`, `Department *`, `HireDate *`, `BaseMonthlySalary *`, and `Status *` (see the `Lookups` sheet for valid dropdown values).
-4. Upload the `.xlsx` (or `.csv`) file. The API returns `202 Accepted`, **Hangfire** validates every column in the background, and **SignalR** pushes a real-time notification as soon as the batch completes. Inspect Hangfire jobs anytime at `/hangfire`.
+### 3. How to Seed the Full System or 1,000+ Employees via Excel (`/import`)
+1. Open the web app and sign in as **HR Admin** (`hr@payrollpro.local`) or **Payroll Clerk** (`clerk@payrollpro.local`), then navigate to **Import** (`/import`).
+2. Upload either:
+   - **[`samples/payrollpro-full-seed-1000.xlsx`](samples/payrollpro-full-seed-1000.xlsx)** *(All-in-one workbook containing styled sheets for `Branches`, `Departments`, `JobTitles`, `1,000 Employees`, `PublicHolidays`, `LeaveRequests`, `EmployeeLoans`, `CompanyAssets`, `EmployeeDocuments`, and `PayrollAdjustments`)*, OR
+   - **[`samples/employees-sample-1000.xlsx`](samples/employees-sample-1000.xlsx)** *(1,000 realistic employees workbook)*, OR click **Download Full System Workbook** / **Download Excel Template (.xlsx)** in the UI.
+3. On every sheet, required columns are highlighted in the light-blue header row with a **red asterisk (`*`)** below the pale-yellow instruction banner, and unique codes (`Branches.Code`, `Departments.Code`, `JobTitles.Code`, `CompanyAssets.AssetTag`, `Employees.Email`) are strictly validated (duplicate codes or concurrent race conflicts return `409 Conflict` / skip safely in reports).
+4. Uploads run asynchronously in the background via **Hangfire**, while **SignalR** pushes a completion alert to the top-bar notification bell icon and screen toast as soon as processing finishes. Inspect Hangfire jobs anytime at `/hangfire`.
 
 ---
 
@@ -243,15 +245,15 @@ Frontend runs at `http://localhost:4200` and proxies `/api` & `/health` to `http
 cd backend
 dotnet test
 ```
-- **`EmployeePayroll.UnitTests` (40 tests):** Isolated tests for `Money`, `PayrollCalculator` (including loan installments & proration), `EosbCalculator`, `ImportService` (styled `.xlsx`, 1000-row dataset, multi-column validation, SignalR notification), FluentValidation rules, `EmployeeService`, and `AuthService`.
-- **`EmployeePayroll.IntegrationTests` (17 tests):** Full ASP.NET Core HTTP pipeline + SQLite EF Core + JWT RBAC + RFC 7807 `ProblemDetails` + Swagger/OpenAPI + employee CRUD, payslips, Hangfire background Excel import, all-column validation, leaves, org, loans, WPS/notifications, documents/assets, two-step review, and EOSB.
+- **`EmployeePayroll.UnitTests` (40 tests):** Isolated tests for `Money`, `PayrollCalculator` (including loan installments & proration), `EosbCalculator`, `ImportService` (styled `.xlsx`, 1000-row multi-sheet dataset, multi-column validation, SignalR notification), FluentValidation rules, `EmployeeService`, and `AuthService`.
+- **`EmployeePayroll.IntegrationTests` (18 tests):** Full ASP.NET Core HTTP pipeline + SQLite EF Core + JWT RBAC + RFC 7807 `ProblemDetails` + unique code / concurrency `409 Conflict` checks + Swagger/OpenAPI + employee CRUD, payslips, Hangfire background Excel import, multi-sheet export, leaves, org, loans, WPS/notifications, documents/assets, two-step review, and EOSB.
 
 ### Frontend (`Jasmine` + `Karma` + `RouterTestingHarness`)
 ```bash
 cd frontend
 npx ng test --watch=false --browsers=ChromeHeadless
 ```
-- **27 tests total:** Unit tests for validators, `ToastService`, `AuthService`, route guards, HTTP interceptors, `EnterpriseApiService`, `LoginComponent`, `EmployeeFormModalComponent`, and `PayslipViewComponent`, plus multi-component end-to-end routing/HTTP integration tests in `src/app/integration/payroll-flows.integration.spec.ts`.
+- **28 tests total:** Unit tests for validators, `ToastService`, `AuthService`, `NotificationCenterService`, route guards, HTTP interceptors, `EnterpriseApiService`, `LoginComponent`, `EmployeeFormModalComponent`, and `PayslipViewComponent`, plus multi-component end-to-end routing/HTTP integration tests in `src/app/integration/payroll-flows.integration.spec.ts`.
 
 ---
 
@@ -265,7 +267,8 @@ employee-payroll-system/
 ├── docker-compose.yml
 ├── README.md
 ├── samples/
-│   └── employees-sample-1000.xlsx         # Pre-generated styled Excel workbook with 1,000 realistic employees
+│   ├── employees-sample-1000.xlsx         # Pre-generated styled Excel workbook with 1,000 realistic employees
+│   └── payrollpro-full-seed-1000.xlsx     # Full-system 10-sheet styled workbook (1,000 employees + all modules)
 ├── ai-usage/
 │   ├── README.md
 │   └── decisions-log.md
@@ -292,9 +295,45 @@ employee-payroll-system/
 
 ---
 
-## Financial Rounding Rules & Assumptions
+## Architecture Overview & Design Decisions
 
-- **Decimal Precision:** All monetary values use C# `decimal` mapped to SQL Server `decimal(18,2)`. `float` and `double` are never used.
-- **Rounding Rule:** `MidpointRounding.AwayFromZero` to 2 decimal places (`Money.StandardRounding`). Total `IncomeTax` is the sum of rounded bracket taxes so the displayed bracket table always reconciles exactly to `IncomeTax`.
-- **Hire Date Month Rule:** Payslips are rejected (`422`) for months strictly prior to the employee's hire month; employees hired mid-month are eligible for that month's payslip (daily proration is on the future roadmap).
-- **Soft Delete:** Deleting an employee archives the record (`IsDeleted = true`, `Status = Inactive`) while preserving audit history.
+PayrollPro follows **Clean Architecture** across four .NET 9 projects paired with a standalone, zoneless-ready Angular 19 client:
+
+1. **`EmployeePayroll.Domain` (Zero External Dependencies):** Holds core entities (`Employee`, `PayrollRun`, `PayslipSnapshot`, `EmployeeLoan`, `LeaveRequest`, `CompanyAsset`, `EmployeeDocument`), domain exceptions (`BusinessRuleException`, `NotFoundException`, `ForbiddenException`), and the `Money` value object wrapping `decimal` with `MidpointRounding.AwayFromZero`.
+2. **`EmployeePayroll.Application`:** Contains pure business logic (`PayrollCalculator`, `EosbService`, `PayrollRunService`, `ImportService`), DTOs, repository/notifier/scheduler interfaces, and **FluentValidation** validators. Zero direct dependency on EF Core or ASP.NET HTTP APIs.
+3. **`EmployeePayroll.Infrastructure`:** Implements EF Core SQL Server persistence (`ApplicationDbContext`), entity configurations (filtered unique index on `[IsDeleted] = 0`, `decimal(18,2)` columns, `ValueGeneratedNever()` client GUIDs), Code-First migrations, `DatabaseSeeder`, PBKDF2 password hashing, and JWT token issuance.
+4. **`EmployeePayroll.API`:** Thin REST controllers (`MapControllers`), `GlobalExceptionHandler` (`IExceptionHandler` returning RFC 7807 `ProblemDetails` with zero controller `try/catch` clutter), Serilog request logging, `/health` SQL readiness check, SignalR `ImportProgressHub`, and Hangfire job scheduling.
+5. **Angular 19 Frontend:** `OnPush` standalone components with `provideExperimentalZonelessChangeDetection()`, Signals + `rxResource`, functional guards/interceptors (attaching JWT Bearer tokens and normalizing RFC 7807 errors into UI toasts), bilingual EN/AR (`RTL`) support, and non-technical guided tours.
+
+### Why These External Libraries Were Chosen
+
+| Library | Purpose & Justification |
+| :--- | :--- |
+| **Entity Framework Core & SQL Server** | Type-safe Code-First migrations, global soft-delete filters, relational integrity, and easy swap to SQLite in-memory for integration testing. |
+| **FluentValidation** | Keeps complex input rules declarative, testable in isolation, and uniformly translated into RFC 7807 `ValidationProblemDetails`. |
+| **ClosedXML** | Generates styled `.xlsx` templates (banner formatting, rich-text red `*` markers, dropdown data validations) and parses Excel uploads reliably without Office/COM interop. |
+| **Hangfire (`SqlServer` / `InMemory`)** | Executes large 1,000+ employee imports reliably in the background with persistent retryable jobs instead of blocking HTTP requests. |
+| **SignalR (`@microsoft/signalr`)** | Pushes real-time progress and completion notifications to the browser as soon as background imports finish. |
+| **Serilog + Swashbuckle + HealthChecks** | Structured console logs for diagnostics, interactive OpenAPI/Swagger testing, and container readiness probes (`/health`). |
+| **xUnit, FluentAssertions, NSubstitute, Jasmine/Karma** | Enables isolated unit tests with mocked repositories and realistic end-to-end API/UI integration testing. |
+
+---
+
+## Financial Rounding Rules, Assumptions & Known Limitations
+
+### Assumptions & Financial Rules
+- **Decimal Precision:** All monetary values use C# `decimal` mapped to SQL Server `decimal(18,2)`. `float` and `double` are never used for financial calculations.
+- **Rounding Rule:** `MidpointRounding.AwayFromZero` to 2 decimal places (`Money.StandardRounding`). Total `IncomeTax` equals the sum of rounded bracket taxes so displayed bracket tables always reconcile exactly to `IncomeTax`.
+- **Mid-Month Hire Proration:** Payslips are rejected (`422`) for months strictly prior to an employee's `HireDate` month; employees hired after day 1 inside the requested month receive calendar-day prorated base salary: `Money.Round(BaseMonthlySalary * ((daysInMonth - HireDate.Day + 1) / (decimal)daysInMonth))`.
+- **Unpaid Leave Formula:** Approving an `Unpaid` leave request creates a monthly deduction using `(BaseMonthlySalary / 30) * DaysCount` (`MidpointRounding.AwayFromZero`).
+- **End-of-Service Gratuity (EOSB):** Accrues `0.5 × BaseMonthlySalary` per year for the first 5 years and `1.0 × BaseMonthlySalary` per year beyond 5 years (`Termination` = 100%; `Resignation`: `<2 yrs = 0%`, `2–5 yrs = 1/3`, `5–10 yrs = 2/3`, `>=10 yrs = 100%`).
+- **Soft Delete:** Archiving an employee sets `IsDeleted = true`, `Status = Inactive`, preserves payroll history, and releases any assigned company assets back to `Available`.
+- **Single Base Currency:** Active calculations share one configured currency (`USD` by default) from `PayrollConfigurations`.
+
+### Known Limitations & What We Would Build Next
+1. **External Email / SMS Delivery:** `NotificationLog` records payslip and import alerts cleanly in the outbox table and delivers real-time browser notifications via SignalR; next step is connecting an SMTP / SendGrid worker to dispatch external emails.
+2. **Document Binary Storage:** `EmployeeDocument` currently tracks document metadata, categories, filenames, and expiry alerts; next step is integrating Azure Blob Storage / S3 signed uploads.
+3. **Production Hangfire Dashboard Auth:** `/hangfire` allows local/Docker inspection out of the box; for multi-user internet deployments, lock `/hangfire` behind an authenticated `HR` role filter.
+4. **SSO (OpenID Connect) & Multi-Currency FX:** Current auth uses stateless JWT + refresh tokens; next step is optional OIDC federation (Microsoft Entra ID / Google) and per-branch currency exchange tables.
+
+See [`ai-usage/README.md`](ai-usage/README.md) and [`ai-usage/decisions-log.md`](ai-usage/decisions-log.md) for AI transparency notes and architectural trade-offs.

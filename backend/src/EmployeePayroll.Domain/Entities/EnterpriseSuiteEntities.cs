@@ -1,4 +1,5 @@
 using EmployeePayroll.Domain.Enums;
+using EmployeePayroll.Domain.Interfaces;
 
 namespace EmployeePayroll.Domain.Entities;
 
@@ -30,9 +31,10 @@ public class PublicHoliday
     public bool IsRecurring { get; set; }
 }
 
-public class LeaveRequest
+public class LeaveRequest : IConcurrencyAware
 {
     public Guid Id { get; set; }
+    public Guid ConcurrencyStamp { get; set; } = Guid.NewGuid();
     public Guid EmployeeId { get; set; }
     public LeaveType LeaveType { get; set; }
     public DateOnly StartDate { get; set; }
@@ -73,9 +75,10 @@ public class JobTitleEntity
 }
 
 // Spec 06: Employee Loans & Salary Advances
-public class EmployeeLoan
+public class EmployeeLoan : IConcurrencyAware
 {
     public Guid Id { get; set; }
+    public Guid ConcurrencyStamp { get; set; } = Guid.NewGuid();
     public Guid EmployeeId { get; set; }
     public string Title { get; set; } = string.Empty;
     public decimal PrincipalAmount { get; set; }
@@ -114,9 +117,10 @@ public class EmployeeDocument
     public Employee Employee { get; set; } = null!;
 }
 
-public class CompanyAsset
+public class CompanyAsset : IConcurrencyAware
 {
     public Guid Id { get; set; }
+    public Guid ConcurrencyStamp { get; set; } = Guid.NewGuid();
     public string AssetTag { get; set; } = string.Empty;
     public string Name { get; set; } = string.Empty;
     public string Category { get; set; } = string.Empty;

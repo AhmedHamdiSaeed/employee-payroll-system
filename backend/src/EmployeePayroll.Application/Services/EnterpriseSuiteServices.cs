@@ -275,10 +275,16 @@ public sealed class OrganizationService : IOrganizationService
     {
         EnsureHr();
         await _branchValidator.ValidateAndThrowAsync(request, cancellationToken);
+        var normalizedCode = request.Code.Trim().ToUpperInvariant();
+        if (await _orgRepository.ExistsBranchCodeAsync(normalizedCode, cancellationToken))
+        {
+            throw new ConflictException($"Branch code '{normalizedCode}' is already in use.", "duplicate_branch_code");
+        }
+
         var entity = new Branch
         {
             Id = Guid.NewGuid(),
-            Code = request.Code.Trim().ToUpperInvariant(),
+            Code = normalizedCode,
             Name = request.Name.Trim(),
             City = request.City.Trim(),
             Country = request.Country.Trim()
@@ -306,10 +312,16 @@ public sealed class OrganizationService : IOrganizationService
     {
         EnsureHr();
         await _deptValidator.ValidateAndThrowAsync(request, cancellationToken);
+        var normalizedCode = request.Code.Trim().ToUpperInvariant();
+        if (await _orgRepository.ExistsDepartmentCodeAsync(normalizedCode, cancellationToken))
+        {
+            throw new ConflictException($"Department code '{normalizedCode}' is already in use.", "duplicate_department_code");
+        }
+
         var entity = new DepartmentEntity
         {
             Id = Guid.NewGuid(),
-            Code = request.Code.Trim().ToUpperInvariant(),
+            Code = normalizedCode,
             Name = request.Name.Trim(),
             CostCenter = request.CostCenter.Trim().ToUpperInvariant()
         };
@@ -336,10 +348,16 @@ public sealed class OrganizationService : IOrganizationService
     {
         EnsureHr();
         await _jobValidator.ValidateAndThrowAsync(request, cancellationToken);
+        var normalizedCode = request.Code.Trim().ToUpperInvariant();
+        if (await _orgRepository.ExistsJobTitleCodeAsync(normalizedCode, cancellationToken))
+        {
+            throw new ConflictException($"Job title code '{normalizedCode}' is already in use.", "duplicate_job_title_code");
+        }
+
         var entity = new JobTitleEntity
         {
             Id = Guid.NewGuid(),
-            Code = request.Code.Trim().ToUpperInvariant(),
+            Code = normalizedCode,
             Title = request.Title.Trim()
         };
         await _orgRepository.AddJobTitleAsync(entity, cancellationToken);
@@ -618,10 +636,16 @@ public sealed class DocumentAndAssetService : IDocumentAndAssetService
         }
 
         await _assetValidator.ValidateAndThrowAsync(request, cancellationToken);
+        var normalizedTag = request.AssetTag.Trim().ToUpperInvariant();
+        if (await _assetRepository.ExistsByTagAsync(normalizedTag, cancellationToken))
+        {
+            throw new ConflictException($"Asset tag '{normalizedTag}' is already registered.", "duplicate_asset_tag");
+        }
+
         var asset = new CompanyAsset
         {
             Id = Guid.NewGuid(),
-            AssetTag = request.AssetTag.Trim().ToUpperInvariant(),
+            AssetTag = normalizedTag,
             Name = request.Name.Trim(),
             Category = request.Category.Trim(),
             Status = AssetStatus.Available
@@ -641,6 +665,15 @@ public sealed class DocumentAndAssetService : IDocumentAndAssetService
 
         var asset = await _assetRepository.GetByIdAsync(assetId, cancellationToken)
             ?? throw new NotFoundException($"Asset '{assetId}' was not found.", "asset_not_found");
+        if (asset.Status == AssetStatus.Assigned)
+        {
+            throw new ConflictException($"Asset '{asset.AssetTag}' is already assigned. Return it before reassigning.", "asset_already_assigned");
+        }
+        if (asset.Status == AssetStatus.Maintenance)
+        {
+            throw new BusinessRuleException($"Asset '{asset.AssetTag}' is currently under maintenance and cannot be assigned.", "asset_in_maintenance");
+        }
+
         var emp = await _employeeRepository.GetByIdAsync(request.EmployeeId, includeDetails: false, cancellationToken)
             ?? throw new NotFoundException($"Employee '{request.EmployeeId}' was not found.", "employee_not_found");
 

@@ -1,10 +1,12 @@
 using EmployeePayroll.Domain.Enums;
+using EmployeePayroll.Domain.Interfaces;
 
 namespace EmployeePayroll.Domain.Entities;
 
-public class Employee
+public class Employee : IConcurrencyAware
 {
     public Guid Id { get; set; }
+    public Guid ConcurrencyStamp { get; set; } = Guid.NewGuid();
     public string FullName { get; set; } = string.Empty;
     public string Email { get; set; } = string.Empty;
     public string JobTitle { get; set; } = string.Empty;

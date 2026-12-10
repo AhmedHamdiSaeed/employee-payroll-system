@@ -88,7 +88,7 @@ interface SpotlightRect {
 
     @if (tour.helpTopic(); as topic) {
       <div class="modal-backdrop no-print" (click)="tour.closeHelp()">
-        <div class="modal modal--sm" role="dialog" aria-modal="true" (click)="$event.stopPropagation()">
+        <div class="modal modal--help" role="dialog" aria-modal="true" (click)="$event.stopPropagation()">
           <header class="modal__header">
             <h2>{{ topic.title }}</h2>
             <button type="button" class="btn-icon" (click)="tour.closeHelp()" aria-label="Close help">&times;</button>
@@ -133,7 +133,7 @@ interface SpotlightRect {
 
     .tour-popover {
       position: fixed;
-      width: min(21rem, calc(100vw - 2rem));
+      width: min(25rem, calc(100vw - 2rem));
       background: #ffffff;
       border-radius: 0.75rem;
       padding: 1.125rem 1.25rem;
@@ -230,15 +230,19 @@ interface SpotlightRect {
       &:hover { background: #1e3566; }
     }
 
+    .modal--help {
+      width: min(36rem, calc(100vw - 2rem));
+    }
+
     .help-tips {
       margin: 0;
       padding-inline-start: 1.25rem;
       display: flex;
       flex-direction: column;
-      gap: 0.6rem;
+      gap: 0.75rem;
       color: var(--text-secondary);
       font-size: 0.875rem;
-      line-height: 1.5;
+      line-height: 1.6;
     }
   `]
 })
@@ -267,7 +271,7 @@ export class GuidedTourOverlayComponent {
     const rect = this.spotlightRect();
     const vw = typeof window !== 'undefined' ? window.innerWidth : 1200;
     const vh = typeof window !== 'undefined' ? window.innerHeight : 800;
-    const popWidth = Math.min(336, vw - 32);
+    const popWidth = Math.min(400, vw - 32);
 
     if (!rect) {
       return {

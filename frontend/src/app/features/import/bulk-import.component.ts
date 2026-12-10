@@ -62,12 +62,20 @@ import { PageGuideBannerComponent } from '../../shared/components/page-guide-ban
             type="button"
             class="btn btn--ghost"
             [disabled]="downloadingSample()"
-            (click)="downloadTemplate(1000)">
+            (click)="downloadTemplate(1000, false)">
             @if (downloadingSample()) {
               {{ i18n.t('common.loading') }}
             } @else {
               {{ i18n.t('import.downloadSample1000') }}
             }
+          </button>
+
+          <button
+            type="button"
+            class="btn btn--ghost"
+            [disabled]="downloadingSample()"
+            (click)="downloadTemplate(1000, true)">
+            {{ i18n.t('import.downloadFullSeed') }}
           </button>
 
           <label class="file-picker">
@@ -354,25 +362,25 @@ export class BulkImportComponent implements OnInit, OnDestroy {
   readonly tourSteps: TourStep[] = [
     {
       targetId: 'import-steps',
-      titleKey: 'import.downloadTemplate',
-      descriptionKey: 'import.guideDesc',
-      fallbackTitle: 'Formatted Excel Template (* = Required)',
+      titleKey: 'tour.import.1.title',
+      descriptionKey: 'tour.import.1.desc',
+      fallbackTitle: 'Step 1: Download the Formatted Excel Template',
       fallbackDescription:
         'Download the Excel workbook: required fields in the blue header below the yellow instructions are marked with a red asterisk (*). All columns are checked automatically when uploaded.'
     },
     {
       targetId: 'import-upload-btn',
-      titleKey: 'import.uploadBtn',
-      descriptionKey: 'import.queuedDesc',
-      fallbackTitle: 'Background Processing & Instant Alerts',
+      titleKey: 'tour.import.2.title',
+      descriptionKey: 'tour.import.2.desc',
+      fallbackTitle: 'Step 2: All-Column Checks & Instant Finish Notification',
       fallbackDescription:
         'Large files are processed in the background so you can continue working. As soon as your import finishes, the system sends you an instant notification and refreshes your history automatically.'
     },
     {
       targetId: 'import-history',
-      titleKey: 'import.historyTitle',
-      descriptionKey: 'import.subtitle',
-      fallbackTitle: 'Live Status & Result Reports',
+      titleKey: 'tour.import.3.title',
+      descriptionKey: 'tour.import.3.desc',
+      fallbackTitle: 'Step 3: Live Progress & Row-by-Row Result Report',
       fallbackDescription:
         'Track each upload status in real time and download a row-by-row summary report of imported and skipped records.'
     }
@@ -382,14 +390,16 @@ export class BulkImportComponent implements OnInit, OnDestroy {
     title: this.i18n.t('import.title'),
     tips: this.i18n.isRtl()
       ? [
-          'يحتوي ملف Excel على شريط إرشادات أصفر وصف عناوين أزرق فاتح، مع نجمة حمراء (*) على كل عمود إلزامي.',
-          'تُفحص جميع الأعمدة تلقائياً عند الرفع (الاسم، البريد، القسم، تاريخ التعيين، الراتب، الفرع، المدير المباشر، والبيانات البنكية).',
-          'تعمل عملية الاستيراد في الخلفية وسنرسل لك إشعاراً فورياً بمجرد انتهائها مع تحديث جدول النتائج تلقائياً.'
+          'يحتوي ملف Excel على شريط إرشادات أصفر في الأعلى، وصف عناوين أزرق فاتح يميز الحقول الإلزامية بنجمة حمراء (*) وهي: الاسم الكامل، البريد الإلكتروني، المسمى الوظيفي، القسم، تاريخ التعيين، الراتب الأساسي، والحالة.',
+          'يمكنك تنزيل عينة جاهزة تضم 1000 موظف ببيانات واقعية لتجربة الاستيراد الكبير مباشرة دون كتابة بيانات من الصفر.',
+          'عند الرفع يتم التحقق من كافة الأعمدة تلقائياً (صحة البريد وعدم تكراره، صيغة التاريخ وعدم كونه في المستقبل، الراتب الموجب، مطابقة الفرع، وجود المدير، وصحة رقم الآيبان).',
+          'تُحفظ الصفوف السليمة حتى إذا وُجدت صفوف غير صالحة، وتعمل المعالجة في الخلفية مع إرسال إشعار فوري لك فور الانتهاء وتجهيز تقرير تفصيلي لكل صف.'
         ]
       : [
-          'The Excel template includes a yellow guidance banner, light-blue header row, dropdown lists, and a red asterisk (*) on every required column.',
-          'Every column is verified automatically on upload (name, email, department, hire date, salary, branch, manager email, and bank details).',
-          'Processing runs in the background so you do not have to wait on screen — you will receive a live notification as soon as it finishes.'
+          'The formatted Excel template includes a yellow guidance banner at the top and a light-blue header row marking all required columns with a red asterisk (*): Full Name, Email, Job Title, Department, Hire Date, Base Monthly Salary, and Status.',
+          'You can download a ready-to-use 1,000-employee sample workbook to test large company onboarding right away.',
+          'On upload, every column is checked automatically (unique valid emails, non-future hire dates, positive salaries, matching branch names, existing manager emails, and valid bank account/IBAN formats).',
+          'Processing runs smoothly in the background while you continue working — you will receive a live completion notification right away, along with a downloadable row-by-row result report.'
         ]
   }));
 
@@ -409,16 +419,6 @@ export class BulkImportComponent implements OnInit, OnDestroy {
 
       this.lastHandledCompletedBatchId = completed.batchId;
       this.queuedBanner.set(null);
-
-      if (completed.status === 'Failed') {
-        this.toast.error('Import Failed', completed.message ?? `${completed.fileName} failed during background import.`);
-      } else {
-        this.toast.success(
-          this.i18n.isRtl() ? 'اكتمل الاستيراد' : 'Import Notification — Finished',
-          completed.message ?? `${completed.succeededRows}/${completed.totalRows} employees imported from ${completed.fileName}.`
-        );
-      }
-
       this.historyResource.reload();
     });
   }
@@ -436,18 +436,18 @@ export class BulkImportComponent implements OnInit, OnDestroy {
     this.selectedFile.set(input.files?.[0] ?? null);
   }
 
-  downloadTemplate(sampleRows: number): void {
+  downloadTemplate(sampleRows: number, multiSheet = false): void {
     if (sampleRows > 1) {
       this.downloadingSample.set(true);
     }
 
     this.api
-      .downloadImportTemplate(sampleRows, 'xlsx')
+      .downloadImportTemplate(sampleRows, 'xlsx', multiSheet)
       .pipe(finalize(() => this.downloadingSample.set(false)))
       .subscribe((blob) => {
-        const name = sampleRows > 1
-          ? `employees-sample-${sampleRows}.xlsx`
-          : 'employees-import-template.xlsx';
+        const name = multiSheet
+          ? `payrollpro-full-seed-${sampleRows}.xlsx`
+          : (sampleRows > 1 ? `employees-sample-${sampleRows}.xlsx` : 'employees-import-template.xlsx');
         this.saveBlob(blob, name);
       });
   }

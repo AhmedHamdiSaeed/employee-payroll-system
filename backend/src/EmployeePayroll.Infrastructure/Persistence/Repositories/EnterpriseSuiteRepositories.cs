@@ -74,6 +74,9 @@ public sealed class OrganizationRepository(ApplicationDbContext db) : IOrganizat
     public async Task<IReadOnlyList<Branch>> GetBranchesAsync(CancellationToken cancellationToken = default) =>
         await db.Branches.AsNoTracking().OrderBy(b => b.Name).ToListAsync(cancellationToken);
 
+    public async Task<bool> ExistsBranchCodeAsync(string code, CancellationToken cancellationToken = default) =>
+        await db.Branches.AnyAsync(b => b.Code == code.Trim().ToUpperInvariant(), cancellationToken);
+
     public async Task AddBranchAsync(Branch branch, CancellationToken cancellationToken = default) =>
         await db.Branches.AddAsync(branch, cancellationToken);
 
@@ -85,6 +88,9 @@ public sealed class OrganizationRepository(ApplicationDbContext db) : IOrganizat
     public async Task<IReadOnlyList<DepartmentEntity>> GetDepartmentsAsync(CancellationToken cancellationToken = default) =>
         await db.Departments.AsNoTracking().OrderBy(d => d.Name).ToListAsync(cancellationToken);
 
+    public async Task<bool> ExistsDepartmentCodeAsync(string code, CancellationToken cancellationToken = default) =>
+        await db.Departments.AnyAsync(d => d.Code == code.Trim().ToUpperInvariant(), cancellationToken);
+
     public async Task AddDepartmentAsync(DepartmentEntity department, CancellationToken cancellationToken = default) =>
         await db.Departments.AddAsync(department, cancellationToken);
 
@@ -95,6 +101,9 @@ public sealed class OrganizationRepository(ApplicationDbContext db) : IOrganizat
 
     public async Task<IReadOnlyList<JobTitleEntity>> GetJobTitlesAsync(CancellationToken cancellationToken = default) =>
         await db.JobTitles.AsNoTracking().OrderBy(j => j.Title).ToListAsync(cancellationToken);
+
+    public async Task<bool> ExistsJobTitleCodeAsync(string code, CancellationToken cancellationToken = default) =>
+        await db.JobTitles.AnyAsync(j => j.Code == code.Trim().ToUpperInvariant(), cancellationToken);
 
     public async Task AddJobTitleAsync(JobTitleEntity jobTitle, CancellationToken cancellationToken = default) =>
         await db.JobTitles.AddAsync(jobTitle, cancellationToken);
@@ -176,6 +185,9 @@ public sealed class AssetRepository(ApplicationDbContext db) : IAssetRepository
         if (employeeId.HasValue) query = query.Where(a => a.AssignedEmployeeId == employeeId.Value);
         return await query.OrderBy(a => a.AssetTag).ToListAsync(cancellationToken);
     }
+
+    public async Task<bool> ExistsByTagAsync(string assetTag, CancellationToken cancellationToken = default) =>
+        await db.CompanyAssets.AnyAsync(a => a.AssetTag == assetTag.Trim().ToUpperInvariant(), cancellationToken);
 
     public async Task<CompanyAsset?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default) =>
         await db.CompanyAssets.Include(a => a.AssignedEmployee).FirstOrDefaultAsync(a => a.Id == id, cancellationToken);

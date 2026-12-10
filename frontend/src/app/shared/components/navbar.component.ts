@@ -1,13 +1,18 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
-import { RouterLink, RouterLinkActive } from '@angular/router';
+import { DatePipe } from '@angular/common';
+import { ChangeDetectionStrategy, Component, HostListener, inject, signal } from '@angular/core';
+import { Router, RouterLink, RouterLinkActive } from '@angular/router';
 import { AuthService } from '../../core/services/auth.service';
 import { I18nService } from '../../core/services/i18n.service';
+import {
+  HeaderNotificationItem,
+  NotificationCenterService
+} from '../../core/services/notification-center.service';
 import { ChangePasswordModalComponent } from './change-password-modal.component';
 
 @Component({
   selector: 'app-navbar',
   standalone: true,
-  imports: [RouterLink, RouterLinkActive, ChangePasswordModalComponent],
+  imports: [DatePipe, RouterLink, RouterLinkActive, ChangePasswordModalComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (authService.isAuthenticated()) {
@@ -93,6 +98,61 @@ import { ChangePasswordModalComponent } from './change-password-modal.component'
                 (click)="i18n.toggleLanguage()">
                 {{ i18n.t('nav.langSwitch') }}
               </button>
+
+              <div class="notif-wrap" (click)="$event.stopPropagation()">
+                <button
+                  type="button"
+                  class="notif-bell-btn"
+                  [attr.aria-label]="i18n.t('nav.notifications')"
+                  [attr.aria-expanded]="notificationsOpen()"
+                  (click)="toggleNotifications()">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                    <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/>
+                    <path d="M13.73 21a2 2 0 0 1-3.46 0"/>
+                  </svg>
+                  @if (notificationCenter.unreadCount() > 0) {
+                    <span class="notif-badge">{{ notificationCenter.unreadCount() }}</span>
+                  }
+                </button>
+
+                @if (notificationsOpen()) {
+                  <section class="notif-popover" role="region" [attr.aria-label]="i18n.t('nav.notifications')">
+                    <header class="notif-popover__header">
+                      <strong>{{ i18n.t('nav.notifications') }}</strong>
+                      @if (notificationCenter.unreadCount() > 0) {
+                        <button type="button" class="notif-link-btn" (click)="notificationCenter.markAllRead()">
+                          {{ i18n.t('nav.markAllRead') }}
+                        </button>
+                      }
+                    </header>
+
+                    @if (notificationCenter.notifications().length === 0) {
+                      <p class="notif-empty">{{ i18n.t('nav.noNotifications') }}</p>
+                    } @else {
+                      <ul class="notif-list">
+                        @for (item of notificationCenter.notifications(); track item.id) {
+                          <li>
+                            <button
+                              type="button"
+                              class="notif-item"
+                              [class.notif-item--unread]="!item.isRead"
+                              (click)="openNotification(item)">
+                              <div class="notif-item__top">
+                                <strong>{{ item.title }}</strong>
+                                @if (!item.isRead) {
+                                  <span class="notif-unread-dot" aria-hidden="true"></span>
+                                }
+                              </div>
+                              <p>{{ item.message }}</p>
+                              <small>{{ item.createdAtUtc | date:'short' }}</small>
+                            </button>
+                          </li>
+                        }
+                      </ul>
+                    }
+                  </section>
+                }
+              </div>
 
               <div class="user-chip">
                 <span class="user-chip__name">{{ user.fullName }}</span>
@@ -209,6 +269,141 @@ import { ChangePasswordModalComponent } from './change-password-modal.component'
       }
     }
 
+    .notif-wrap {
+      position: relative;
+    }
+
+    .notif-bell-btn {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 2rem;
+      height: 2rem;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border-subtle);
+      background: var(--bg-canvas);
+      color: var(--text-primary);
+      cursor: pointer;
+      transition: background-color 0.15s ease;
+
+      &:hover {
+        background: var(--bg-muted);
+      }
+    }
+
+    .notif-badge {
+      position: absolute;
+      top: -5px;
+      inset-inline-end: -5px;
+      min-width: 1.05rem;
+      height: 1.05rem;
+      padding: 0 0.25rem;
+      border-radius: 9999px;
+      background: #dc2626;
+      color: #ffffff;
+      font-size: 0.65rem;
+      font-weight: 700;
+      display: grid;
+      place-items: center;
+      line-height: 1;
+    }
+
+    .notif-popover {
+      position: absolute;
+      top: calc(100% + 0.5rem);
+      inset-inline-end: 0;
+      width: min(22rem, calc(100vw - 2rem));
+      max-height: 24rem;
+      overflow-y: auto;
+      background: var(--bg-surface);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-md);
+      box-shadow: 0 14px 32px rgba(15, 23, 42, 0.16);
+      z-index: 250;
+
+      &__header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 0.75rem 0.9rem;
+        border-bottom: 1px solid var(--border-subtle);
+        font-size: 0.875rem;
+      }
+    }
+
+    .notif-link-btn {
+      border: none;
+      background: transparent;
+      color: var(--accent-primary);
+      font: inherit;
+      font-size: 0.75rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .notif-empty {
+      margin: 0;
+      padding: 1.25rem 0.9rem;
+      font-size: 0.82rem;
+      color: var(--text-muted);
+      text-align: center;
+    }
+
+    .notif-list {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+    }
+
+    .notif-item {
+      display: block;
+      width: 100%;
+      text-align: start;
+      border: none;
+      border-bottom: 1px solid var(--border-subtle);
+      background: transparent;
+      padding: 0.7rem 0.9rem;
+      cursor: pointer;
+      font: inherit;
+
+      &:hover {
+        background: var(--bg-canvas);
+      }
+
+      &--unread {
+        background: #f0f9ff;
+      }
+
+      &__top {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.5rem;
+        strong { font-size: 0.82rem; color: var(--text-primary); }
+      }
+
+      p {
+        margin: 0.25rem 0;
+        font-size: 0.78rem;
+        color: var(--text-secondary);
+        line-height: 1.4;
+      }
+
+      small {
+        font-size: 0.7rem;
+        color: var(--text-muted);
+      }
+    }
+
+    .notif-unread-dot {
+      width: 0.5rem;
+      height: 0.5rem;
+      border-radius: 50%;
+      background: #2563eb;
+      flex-shrink: 0;
+    }
+
     .user-chip {
       display: flex;
       align-items: center;
@@ -250,5 +445,30 @@ import { ChangePasswordModalComponent } from './change-password-modal.component'
 export class NavbarComponent {
   readonly authService = inject(AuthService);
   readonly i18n = inject(I18nService);
+  readonly notificationCenter = inject(NotificationCenterService);
+  private readonly router = inject(Router);
+
   readonly passwordModalOpen = signal(false);
+  readonly notificationsOpen = signal(false);
+
+  @HostListener('document:click')
+  closeOnOutsideClick(): void {
+    this.notificationsOpen.set(false);
+  }
+
+  toggleNotifications(): void {
+    const next = !this.notificationsOpen();
+    this.notificationsOpen.set(next);
+    if (next) {
+      this.notificationCenter.refreshFromServer();
+    }
+  }
+
+  openNotification(item: HeaderNotificationItem): void {
+    this.notificationCenter.markRead(item.id);
+    this.notificationsOpen.set(false);
+    if (item.route) {
+      void this.router.navigate([item.route]);
+    }
+  }
 }

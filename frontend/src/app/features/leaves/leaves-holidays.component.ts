@@ -219,16 +219,16 @@ export class LeavesHolidaysComponent {
   readonly tourSteps: TourStep[] = [
     {
       targetId: 'leaves-submit',
-      titleKey: 'leaves.requestsTitle',
-      descriptionKey: 'leaves.guideDesc',
-      fallbackTitle: 'Leave Requests & Payroll Deduction',
+      titleKey: 'tour.leaves.1.title',
+      descriptionKey: 'tour.leaves.1.desc',
+      fallbackTitle: 'Submit & Review Leave Requests',
       fallbackDescription: 'Submit Annual, Sick, or Unpaid leave. Approving Unpaid leave automatically deducts the unpaid days from that month’s payroll.'
     },
     {
       targetId: 'leaves-holidays',
-      titleKey: 'leaves.holidaysTitle',
-      descriptionKey: 'leaves.subtitle',
-      fallbackTitle: 'Company Holidays',
+      titleKey: 'tour.leaves.2.title',
+      descriptionKey: 'tour.leaves.2.desc',
+      fallbackTitle: 'Official Company Public Holidays',
       fallbackDescription: 'View and manage official company public holidays.'
     }
   ];
@@ -237,12 +237,16 @@ export class LeavesHolidaysComponent {
     title: this.i18n.t('leaves.title'),
     tips: this.i18n.isRtl()
       ? [
-          'تُحتسب إجازة دون راتب بقسمة الراتب الأساسي على 30 مضروباً في عدد أيام الإجازة.',
-          'يمكن لمدير القسم والموارد البشرية اعتماد أو رفض الطلبات المعلقة بنقرة واحدة.'
+          'يمكن للموظف تقديم طلب إجازة سنوية أو مرضية أو دون راتب مع تحديد تاريخ البداية والنهاية والسبب.',
+          'عند اعتماد إجازة دون راتب، يضيف النظام تلقائياً خصماً شهرياً بقيمة (الراتب الأساسي ÷ 30) × عدد أيام الإجازة.',
+          'تتم مراجعة الطلبات والموافقة عليها أو رفضها من قِبل مدير القسم أو إدارة الموارد البشرية فقط.',
+          'يعرض تقويم العطلات الرسمية الأيام المعتمدة للشركة (مثل رأس السنة والأعياد الوطنية) بشكل دائم.'
         ]
       : [
-          'Approved unpaid leave automatically deducts (Base Salary ÷ 30) × leave days in that month.',
-          'Department Managers and HR can approve or decline Pending requests directly from the table.'
+          'Employees can submit Annual, Sick, or Unpaid leave requests for themselves, while HR can submit requests on behalf of any staff member.',
+          'Approving an Unpaid leave request automatically creates a monthly payroll deduction equal to (Base Salary ÷ 30) × number of leave days.',
+          'Pending requests can only be approved or declined by a Department Manager or HR.',
+          'Use the Public Holidays section to keep recurring and fixed company holidays visible to everyone.'
         ]
   }));
 

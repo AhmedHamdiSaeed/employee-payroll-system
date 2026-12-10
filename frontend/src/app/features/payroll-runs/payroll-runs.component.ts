@@ -330,16 +330,16 @@ export class PayrollRunsComponent {
   readonly tourSteps: TourStep[] = [
     {
       targetId: 'runs-create',
-      titleKey: 'runs.generateDraft',
-      descriptionKey: 'runs.guideDesc',
-      fallbackTitle: 'Prepare Monthly Draft',
+      titleKey: 'tour.runs.1.title',
+      descriptionKey: 'tour.runs.1.desc',
+      fallbackTitle: 'Step 1: Prepare or Refresh Monthly Draft',
       fallbackDescription: 'Choose a pay month and calculate a draft payroll for all eligible active employees.'
     },
     {
       targetId: 'runs-list',
-      titleKey: 'runs.title',
-      descriptionKey: 'runs.subtitle',
-      fallbackTitle: 'Approval & Bank Export',
+      titleKey: 'tour.runs.2.title',
+      descriptionKey: 'tour.runs.2.desc',
+      fallbackTitle: 'Step 2: Review, Approve, Export & Confirm Payment',
       fallbackDescription: 'Review totals, lock approved payslips, mark as paid after transfer, or export bank sheets.'
     }
   ];
@@ -348,12 +348,16 @@ export class PayrollRunsComponent {
     title: this.i18n.t('runs.title'),
     tips: this.i18n.isRtl()
       ? [
-          'يمكن إعادة احتساب مسودة المسير عدة مرات قبل اعتمادها.',
-          'بعد اعتماد المسير يتم تثبيت قسائم الموظفين ويُمنع تعديلها أو إضافة تعديلات لنفس الشهر.'
+          'أنشئ مسودة المسير لأي شهر لإدراج جميع الموظفين النشطين المؤهلين مع احتساب البدلات والساعات الإضافية وأقساط السلف.',
+          'طالما أن الحالة «مسودة»، يمكنك إعادة الاحتساب في أي وقت عند تعديل الرواتب أو الموافقة على إجازات دون راتب.',
+          'خطوات الاعتماد بالترتيب: «اعتماد المراجعة» للتحقق، ثم «اعتماد المسير» لتثبيت القسائم وخصم أقساط السلف تلقائياً، ثم «تأكيد الصرف» عند التحويل.',
+          'بعد اعتماد المسير يمكنك تنزيل ملف التحويل البنكي للرواتب أو طباعة جميع القسائم دفعة واحدة بصيغة PDF.'
         ]
       : [
-          'Draft payrolls can be recalculated anytime before approval as salaries or adjustments change.',
-          'Finalizing locks official payslips for every employee and enables bank file exports and payment confirmation.'
+          'Prepare a monthly Draft to calculate salaries for all eligible active employees, automatically including mid-month proration, monthly adjustments, unpaid leave deductions, and active loan installments.',
+          'While a payroll run is in Draft, you can refresh and recalculate anytime before review.',
+          'Follow the workflow steps: click Mark Reviewed for verification, then Finalize to lock payslips and automatically decrement active loan balances, and finally Mark Paid after salary transfer.',
+          'Once finalized, download the bank transfer spreadsheet or WPS file, print all payslips together as PDF, and notify employees automatically.'
         ]
   }));
 

@@ -104,8 +104,11 @@ export class EnterpriseApiService {
   }
 
   // Spec 03: Bulk Imports
-  downloadImportTemplate(sampleRows = 1, format: 'xlsx' | 'csv' = 'xlsx'): Observable<Blob> {
-    const params = new HttpParams().set('sampleRows', sampleRows).set('format', format);
+  downloadImportTemplate(sampleRows = 1, format: 'xlsx' | 'csv' = 'xlsx', multiSheet = false): Observable<Blob> {
+    const params = new HttpParams()
+      .set('sampleRows', sampleRows)
+      .set('format', format)
+      .set('multiSheet', multiSheet);
     return this.http.get(`${this.api}/imports/template`, { params, responseType: 'blob' });
   }
 

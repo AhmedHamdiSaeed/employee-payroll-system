@@ -269,16 +269,16 @@ export class SettingsAuditComponent {
   readonly tourSteps: TourStep[] = [
     {
       targetId: 'settings-form',
-      titleKey: 'settings.taxBrackets',
-      descriptionKey: 'settings.guideDesc',
-      fallbackTitle: 'Payroll Rules & Rates',
+      titleKey: 'tour.settings.1.title',
+      descriptionKey: 'tour.settings.1.desc',
+      fallbackTitle: 'Configure Currency, Insurance & Tax Brackets',
       fallbackDescription: 'Update currency, social insurance rates and caps, and tax brackets anytime.'
     },
     {
       targetId: 'settings-audit',
-      titleKey: 'settings.auditTitle',
-      descriptionKey: 'settings.subtitle',
-      fallbackTitle: 'Activity Log',
+      titleKey: 'tour.settings.2.title',
+      descriptionKey: 'tour.settings.2.desc',
+      fallbackTitle: 'Complete Activity & Compliance Log',
       fallbackDescription: 'See who updated employee salaries, approved payroll runs, or adjusted rules.'
     }
   ];
@@ -287,12 +287,16 @@ export class SettingsAuditComponent {
     title: this.i18n.t('settings.title'),
     tips: this.i18n.isRtl()
       ? [
-          'ترك حقل الحد الأعلى فارغاً في الشريحة الأخيرة يجعلها مفتوحة لأعلى دخل.',
-          'يسجل سجل العمليات جميع التعديلات على الرواتب والمسيرات وإعدادات النظام.'
+          'حدّد العملة الرسمية ونسبة التأمين الاجتماعي (مثلاً 0.08 لـ 8%) والحد الأقصى الشهري للاقتطاع التأميني.',
+          'رتّب شرائح الضريبة التصاعدية تصاعدياً؛ اترك الحد الأعلى للشريحة الأخيرة فارغاً لتطبيقها على أي مبلغ أعلى.',
+          'تُطبَّق الإعدادات الجديدة فوراً على الأشهر المفتوحة والمسودات، بينما تبقى مسيرات الرواتب المعتمدة سابقاً ثابتة كما صدرت.',
+          'يسجّل سجل العمليات كل تغيير مهم (إضافة موظف، تعديل راتب، اعتماد إجازة أو مسير رواتب، أو تحديث الضرائب) مع اسم المسؤول والوقت.'
         ]
       : [
-          'Leave the upper limit blank on your top tax bracket so it applies to all higher earnings.',
-          'Every change to employee records, payroll runs, or rules is recorded in the Activity Log.'
+          'Set the payroll currency, social insurance rate (for example, 0.08 for 8%), and an optional maximum monthly cap.',
+          'Order progressive tax brackets from lowest to highest, and leave the upper limit blank on the top bracket to apply to all higher incomes.',
+          'Saving new rules takes effect immediately on open months and draft runs without altering any previously finalized payrolls.',
+          'Use the Activity Log filters below to trace who created, edited, approved, or archived any record along with exact timestamps.'
         ]
   }));
 

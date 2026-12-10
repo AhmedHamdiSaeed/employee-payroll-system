@@ -141,10 +141,17 @@ export class LoansComponent {
 
   readonly tourSteps: TourStep[] = [
     {
+      targetId: 'loans-form',
+      titleKey: 'tour.loans.1.title',
+      descriptionKey: 'tour.loans.1.desc',
+      fallbackTitle: 'Issue Employee Loans & Salary Advances',
+      fallbackDescription: 'Record a loan or salary advance with total amount, monthly installment, and start month.'
+    },
+    {
       targetId: 'loans-table',
-      titleKey: 'loans.title',
-      descriptionKey: 'loans.guideDesc',
-      fallbackTitle: 'Loan Balances & Installments',
+      titleKey: 'tour.loans.2.title',
+      descriptionKey: 'tour.loans.2.desc',
+      fallbackTitle: 'Automatic Monthly Deductions & Balances',
       fallbackDescription: 'Track loan amount, monthly deduction, and remaining balance. Balances update automatically when the monthly payroll is finalized.'
     }
   ];
@@ -153,12 +160,16 @@ export class LoansComponent {
     title: this.i18n.t('loans.title'),
     tips: this.i18n.isRtl()
       ? [
-          'يُخصم القسط الشهري تلقائياً من قسيمة راتب الموظف بدءاً من شهر البداية المحدد.',
-          'عند اعتماد مسير الرواتب الشهري ينخفض الرصيد المتبقي تلقائياً حتى السداد الكامل.'
+          'عند منح سلفة جديدة، حدد الموظف والمبلغ الإجمالي والقسط الشهري وشهر بدء الاستقطاع (يجب ألا يتجاوز القسط إجمالي السلفة).',
+          'بدءاً من شهر البداية المحدد، يخصم النظام القسط الشهري تلقائياً على قسيمة راتب الموظف (أو الرصيد المتبقي إذا كان أقل).',
+          'عند اعتماد مسير الرواتب الشهري ينخفض الرصيد المتبقي تلقائياً، وتتحول حالة السلفة إلى مسددة بمجرد وصول الرصيد إلى صفر.',
+          'يمكن للموارد البشرية إلغاء أي سلفة نشطة لإيقاف استقطاع الأقساط في الأشهر القادمة.'
         ]
       : [
-          'Each monthly installment is deducted automatically on the employee’s payslip starting from the chosen start month.',
-          'Approving a monthly payroll run automatically subtracts paid installments from the remaining balance.'
+          'When issuing a loan or salary advance, enter the employee, title, total amount, monthly installment (must be at most the total amount), and start month.',
+          'Starting from the chosen month, each monthly payslip automatically deducts the monthly installment (or the remaining balance if smaller).',
+          'When HR or Finance finalizes a monthly payroll run, remaining balances automatically decrease and loans reaching zero close as Paid Off.',
+          'HR can cancel an active loan anytime to stop future monthly deductions while keeping past records visible.'
         ]
   }));
 
