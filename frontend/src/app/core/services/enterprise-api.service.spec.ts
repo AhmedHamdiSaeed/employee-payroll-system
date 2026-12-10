@@ -37,6 +37,9 @@ describe('EnterpriseApiService', () => {
 
     service.calculateEosb('emp-1', '2028-01-01', 'Resignation').subscribe();
     expect(httpMock.expectOne('/api/employees/emp-1/eosb?terminationDate=2028-01-01&reason=Resignation').request.method).toBe('GET');
+
+    service.downloadImportTemplate(1000, 'xlsx').subscribe();
+    expect(httpMock.expectOne('/api/imports/template?sampleRows=1000&format=xlsx').request.method).toBe('GET');
   });
 });
 

@@ -95,6 +95,16 @@ public sealed class EmployeeRepository : IEmployeeRepository
         return await query.AnyAsync(cancellationToken);
     }
 
+    public async Task<Dictionary<string, Guid>> GetEmailIdMapAsync(CancellationToken cancellationToken = default)
+    {
+        var items = await _dbContext.Employees
+            .AsNoTracking()
+            .Select(e => new { e.Email, e.Id })
+            .ToListAsync(cancellationToken);
+
+        return items.ToDictionary(x => x.Email.Trim().ToLowerInvariant(), x => x.Id, StringComparer.OrdinalIgnoreCase);
+    }
+
     public async Task<IReadOnlyList<string>> GetDepartmentsAsync(CancellationToken cancellationToken = default)
     {
         return await _dbContext.Employees

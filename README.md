@@ -14,8 +14,8 @@ docker compose up --build
 
 > **What happens automatically:**
 > 1. **SQL Server 2022** starts on port `1433` and passes its readiness health check.
-> 2. **ASP.NET Core 9 API** starts on port `5050`, automatically applies EF Core Code-First migrations (`InitialCreate`), and idempotently seeds 12 sample employees and 3 demo user accounts.
-> 3. **Angular 19 Frontend** starts on port `8080` behind Nginx, serving the SPA and proxying `/api/*` and `/health` requests directly to the API container.
+> 2. **ASP.NET Core 9 API** starts on port `5050`, automatically applies all EF Core Code-First migrations, creates the **Hangfire** background job tables, and idempotently seeds **all modules** across the system via `DatabaseSeeder`.
+> 3. **Angular 19 Frontend** starts on port `8080` behind Nginx, serving the SPA and proxying `/api/*`, `/hubs/*` (SignalR WebSockets), `/hangfire`, and `/health` requests directly to the API container.
 
 *(Optional)* Copy `.env.example` to `.env` if you want to customize ports, SQL passwords, or the JWT signing key before running `docker compose up --build`.
 
@@ -24,6 +24,8 @@ docker compose up --build
 | :--- | :--- |
 | **Web Application (Angular)** | `http://localhost:8080` |
 | **Swagger / OpenAPI** | `http://localhost:5050/swagger` (root `http://localhost:5050` redirects here) |
+| **Hangfire Background Jobs Dashboard** | `http://localhost:5050/hangfire` (or `http://localhost:8080/hangfire`) |
+| **SignalR Real-Time Import Hub** | `http://localhost:5050/hubs/imports` (proxied at `/hubs/imports`) |
 | **Health Check (SQL Server)** | `http://localhost:5050/health` |
 
 To stop all containers:
@@ -85,7 +87,10 @@ docker compose down -v
 - **Custom Brand Icon:** Custom SVG favicon (`frontend/public/favicon.svg`).
 
 ### 7. Enterprise HR & Payroll Suite (Specs 03–09)
-- **Bulk CSV/Excel Import (`/import`, `/api/imports`):** Downloadable UTF-8 employee import template, per-row FluentValidation checks, `ImportBatch` history, and per-row CSV outcome reports.
+- **Bulk Excel/CSV Import, Hangfire & SignalR (`/import`, `/api/imports`, `/hubs/imports`):**
+  - Styled Excel `.xlsx` template (`ClosedXML`) featuring a pale yellow instruction banner (`#FFF9C4`), light-blue header row (`#D9E1F2`), **red asterisk (`*`)** rich-text indicators on required fields (`FullName *`, `Email *`, `JobTitle *`, `Department *`, `HireDate *`, `BaseMonthlySalary *`, `Status *`), optional fields (`Branch`, `ManagerEmail`, `BankName`, `Iban`, `BankAccountNumber`), and Excel dropdown lists backed by a `Lookups` sheet.
+  - Ready-to-use **1,000-employee realistic dataset** in [`samples/employees-sample-1000.xlsx`](samples/employees-sample-1000.xlsx) (also downloadable directly from `/import` or `GET /api/imports/template?sampleRows=1000`).
+  - Full column-by-column validation on `.xlsx`/`.csv` upload, executed asynchronously in the background via **Hangfire** (`202 Accepted` -> `Queued` -> `Processing` -> `Completed`) with **SignalR** real-time progress/completion notifications and downloadable per-row CSV reports.
 - **Leave & Public Holidays (`/leaves`, `/api/holidays`, `/api/leaves`):** Holiday calendar plus `Annual` / `Sick` / `Unpaid` leave workflow; approving `Unpaid` leave auto-creates an `UnpaidLeave` payroll deduction (`(BaseMonthlySalary / 30) * DaysCount`).
 - **Organization Master & Hierarchy (`/organization`, `/api/organization`):** Managed `Branches`, `Departments`, and `JobTitles` plus reporting org chart (`ManagerId`).
 - **Employee Loans & Advances (`/loans`, `/api/loans`):** Active installment tracking (`min(MonthlyInstallment, RemainingBalance)`) deducted on monthly payslips and decremented atomically on run finalization.
@@ -125,7 +130,9 @@ docker compose down -v
 | `GET` | `/api/analytics?month=YYYY-MM` | `HR`, `PayrollClerk`, `FinanceApprover` | Executive payroll summary & department breakdown |
 | `GET` / `PUT` | `/api/settings/payroll` | `HR` | View / update active tax brackets & social insurance rules |
 | `GET` | `/api/audit-logs` | `HR` | Paginated compliance audit trail |
-| `GET` / `POST` | `/api/imports/template`, `/api/imports/employees`, `/api/imports/{id}/report` | `HR`, `PayrollClerk` | Bulk CSV employee import, batch history & row report download |
+| `GET` / `POST` | `/api/imports/template?sampleRows=1&format=xlsx`, `/api/imports/employees` (`202`), `/api/imports/{id}/report` | `HR`, `PayrollClerk` | Styled `.xlsx`/`.csv` templates, Hangfire async employee import, batch history & CSV report download |
+| `WS` | `/hubs/imports` | `HR`, `PayrollClerk` | SignalR real-time hub broadcasting `ImportProgress` & `ImportCompleted` notifications |
+| `UI` | `/hangfire` | Local / Dev | Hangfire background job queue & execution dashboard |
 | `GET` / `POST` / `DELETE` | `/api/holidays` | All / `HR` | Public holiday calendar management |
 | `GET` / `POST` | `/api/leaves`, `/api/leaves/{id}/approve`, `/api/leaves/{id}/reject` | Authenticated / `HR`, `DepartmentManager` | Leave requests & approval workflow (syncs Unpaid Leave adjustments) |
 | `GET` / `POST` / `DELETE` | `/api/organization/branches`, `departments`, `job-titles`, `chart` | Authenticated / `HR` | Organization master data & reporting org chart |
@@ -152,6 +159,50 @@ docker compose down -v
 > - *Marcus Sterling* (hired `2026-06-01`) -> requesting `2026-03` returns `422` (`month_before_hire_date`).
 > - *Maya Lin* (`$6,200` base) & *Amira Hassan* (`$7,500` base) -> trigger the `$400.00` social insurance cap.
 > - *Liam O'Connor* (`$1,400` base) -> falls completely in the `0%` tax-free bracket.
+
+---
+
+## Database Seeding & How to Add Seed Data
+
+### 1. What Is Seeded Automatically on Startup
+On every API startup (`Program.cs` -> `ApplyMigrationsAndSeedAsync` -> `DatabaseSeeder.SeedAsync`), the system idempotently populates **every module** if its table is empty:
+
+| Module / Table | Seeded Records |
+| :--- | :--- |
+| **Organization Master** (`Branches`, `Departments`, `JobTitles`) | `3` branches (`HQ-US`, `MENA-01`, `UK-01`), `6` departments (`ENG`, `FIN`, `HR`, `PRD`, `DES`, `OPS`), `12` job titles |
+| **Employees & Compensation** (`Employees`, `Allowances`, `OtherDeductions`) | `12` employees with `Allowances`, `OtherDeductions`, `BranchId`/`DepartmentId`/`JobTitleId`, hierarchical `ManagerId` org chart links, and `BankName`/`Iban`/`BankAccountNumber` |
+| **Users & RBAC** (`Users`) | `6` demo accounts covering `HR`, `PayrollClerk`, `FinanceApprover`, `DepartmentManager`, and `Employee` |
+| **Payroll Rules** (`PayrollConfigurations`) | Baseline USD currency, `8%` social insurance capped at `$400.00`, and `3` progressive tax brackets (`0%`, `10%`, `20%`) |
+| **Public Holidays & Leaves** (`PublicHolidays`, `LeaveRequests`) | `3` recurring holidays + `4` leave requests (`Pending` Annual, `Approved` Sick, `Approved` Unpaid synced to payroll, `Rejected` Annual) |
+| **Monthly Adjustments** (`PayrollAdjustments`) | `3` current-month items: `Overtime` (Alex), `Bonus` (Maya), and `UnpaidLeave` (Noah, synced from approved unpaid leave) |
+| **Loans & Advances** (`EmployeeLoans`) | `1` Active loan (Noah Kim) starting current month + `1` historical `PaidOff` loan (Sofia Patel) |
+| **Payroll History** (`PayrollRuns`, `PayslipSnapshots`) | `1` completed historical `Paid` run (`2026-08`) with immutable `PayslipSnapshots` calculated via `IPayrollCalculator` |
+| **Notifications** (`NotificationLogs`) | `3` sample salary disbursement notifications tied to `2026-08` |
+| **Documents & Assets** (`EmployeeDocuments`, `CompanyAssets`) | `4` documents (Contract, expiring National ID, CPA Certificate, NDA) + `4` assets (`Assigned`, `Available`, `Maintenance`) |
+| **Bulk Imports & Audit Logs** (`ImportBatches`, `AuditLogs`) | `1` historical import batch (`onboarding-wave-2026.csv`) + `3` audit trail records |
+
+### 2. How to Add More Persistent Seed Data (`DatabaseSeeder.cs`)
+To add permanent startup seed records for any module:
+
+1. Open `backend/src/EmployeePayroll.Infrastructure/Persistence/DatabaseSeeder.cs`.
+2. Locate the module's helper method (e.g., `SeedEmployeesAsync`, `SeedPublicHolidaysAsync`, `SeedCompanyAssetsAsync`, `SeedLeaveRequestsAsync`, `SeedEmployeeLoansAsync`) or add a new `Seed<Module>Async` call inside `SeedAsync(...)`.
+3. Follow these **two mandatory rules**:
+   - **Idempotency check:** Guard the method with `if (await _dbContext.<Table>.AnyAsync(cancellationToken)) return;` (use `.IgnoreQueryFilters()` for entities with soft-delete/employee query filters such as `Employees`, `PayrollAdjustments`, `LeaveRequests`, `EmployeeLoans`, `EmployeeDocuments`).
+   - **Deterministic explicit `Guid` primary keys:** All entities configure `ValueGeneratedNever()`, so assign explicit `Guid`s (e.g., `Guid.Parse("...")` or `Guid.NewGuid()`) for every entity and child entity.
+   - **Preserve test pay periods:** Avoid locking historical `PayrollRuns` for `2026-03`, `2026-04`, `2026-09`, `2026-10`, or `2026-12`, which are exercised by automated integration tests.
+4. Apply your new seed data to a fresh database:
+   ```bash
+   # Reset Docker SQL Server volume and rebuild/start
+   docker compose down -v
+   docker compose up --build
+   ```
+   *(If seeding locally without Docker, drop/recreate `EmployeePayrollDb` or add a conditional check for your new record key/tag so `SeedAsync` inserts missing items on an existing database.)*
+
+### 3. How to Seed 1,000+ Employees via Excel & Background Import (`/import`)
+1. Open the web app and sign in as **HR Admin** (`hr@payrollpro.local`) or **Payroll Clerk** (`clerk@payrollpro.local`), then navigate to **Bulk Import** (`/import`).
+2. Either upload the pre-generated realistic 1,000-employee workbook at [`samples/employees-sample-1000.xlsx`](samples/employees-sample-1000.xlsx), or click **Download 1,000-Employee Sample (.xlsx)** / **Download Excel Template (.xlsx)**.
+3. In Excel, required columns are highlighted in the light-blue header row with a **red asterisk (`*`)**: `FullName *`, `Email *`, `JobTitle *`, `Department *`, `HireDate *`, `BaseMonthlySalary *`, and `Status *` (see the `Lookups` sheet for valid dropdown values).
+4. Upload the `.xlsx` (or `.csv`) file. The API returns `202 Accepted`, **Hangfire** validates every column in the background, and **SignalR** pushes a real-time notification as soon as the batch completes. Inspect Hangfire jobs anytime at `/hangfire`.
 
 ---
 
@@ -192,8 +243,8 @@ Frontend runs at `http://localhost:4200` and proxies `/api` & `/health` to `http
 cd backend
 dotnet test
 ```
-- **`EmployeePayroll.UnitTests` (38 tests):** Isolated tests for `Money`, `PayrollCalculator` (including loan installments & proration), `EosbCalculator`, FluentValidation rules, `EmployeeService`, and `AuthService`.
-- **`EmployeePayroll.IntegrationTests` (17 tests):** Full ASP.NET Core HTTP pipeline + SQLite EF Core + JWT RBAC + RFC 7807 `ProblemDetails` + Swagger/OpenAPI + employee CRUD, payslips, enterprise workflow (bulk import, leaves, org, loans, WPS/notifications, documents/assets, two-step review, EOSB) tests.
+- **`EmployeePayroll.UnitTests` (40 tests):** Isolated tests for `Money`, `PayrollCalculator` (including loan installments & proration), `EosbCalculator`, `ImportService` (styled `.xlsx`, 1000-row dataset, multi-column validation, SignalR notification), FluentValidation rules, `EmployeeService`, and `AuthService`.
+- **`EmployeePayroll.IntegrationTests` (17 tests):** Full ASP.NET Core HTTP pipeline + SQLite EF Core + JWT RBAC + RFC 7807 `ProblemDetails` + Swagger/OpenAPI + employee CRUD, payslips, Hangfire background Excel import, all-column validation, leaves, org, loans, WPS/notifications, documents/assets, two-step review, and EOSB.
 
 ### Frontend (`Jasmine` + `Karma` + `RouterTestingHarness`)
 ```bash
@@ -213,6 +264,8 @@ employee-payroll-system/
 ├── .gitignore
 ├── docker-compose.yml
 ├── README.md
+├── samples/
+│   └── employees-sample-1000.xlsx         # Pre-generated styled Excel workbook with 1,000 realistic employees
 ├── ai-usage/
 │   ├── README.md
 │   └── decisions-log.md

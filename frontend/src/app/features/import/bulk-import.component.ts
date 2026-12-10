@@ -1,10 +1,21 @@
 import { DatePipe } from '@angular/common';
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  OnDestroy,
+  OnInit,
+  computed,
+  effect,
+  inject,
+  signal
+} from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { finalize } from 'rxjs';
+import { ImportBatch } from '../../core/models/enterprise.models';
 import { EnterpriseApiService } from '../../core/services/enterprise-api.service';
 import { PageHelpTopic, TourStep } from '../../core/services/guided-tour.service';
 import { I18nService } from '../../core/services/i18n.service';
+import { ImportSignalrService } from '../../core/services/import-signalr.service';
 import { ToastService } from '../../core/services/toast.service';
 import { PageGuideBannerComponent } from '../../shared/components/page-guide-banner.component';
 
@@ -20,6 +31,15 @@ import { PageGuideBannerComponent } from '../../shared/components/page-guide-ban
           <h1>{{ i18n.t('import.title') }}</h1>
           <p>{{ i18n.t('import.subtitle') }}</p>
         </div>
+
+        <span class="rt-pill" [class.rt-pill--online]="signalr.connected()">
+          <span class="rt-dot"></span>
+          @if (signalr.connected()) {
+            {{ i18n.isRtl() ? 'SignalR متصل لحظياً' : 'SignalR Live Connected' }}
+          } @else {
+            {{ i18n.isRtl() ? 'جاري الاتصال بـ SignalR...' : 'SignalR Connecting...' }}
+          }
+        </span>
       </header>
 
       <app-page-guide-banner
@@ -31,28 +51,76 @@ import { PageGuideBannerComponent } from '../../shared/components/page-guide-ban
 
       <section class="card import-box" data-tour-id="import-steps">
         <div class="step-row">
-          <button type="button" class="btn btn--ghost" (click)="downloadTemplate()">
+          <button
+            type="button"
+            class="btn btn--ghost"
+            (click)="downloadTemplate(1)">
             {{ i18n.t('import.downloadTemplate') }}
           </button>
 
+          <button
+            type="button"
+            class="btn btn--ghost"
+            [disabled]="downloadingSample()"
+            (click)="downloadTemplate(1000)">
+            @if (downloadingSample()) {
+              {{ i18n.t('common.loading') }}
+            } @else {
+              {{ i18n.t('import.downloadSample1000') }}
+            }
+          </button>
+
           <label class="file-picker">
-            <input type="file" accept=".csv,text/csv" (change)="onFileSelected($event)" />
-            <span>{{ selectedFile()?.name ?? 'Choose .csv file...' }}</span>
+            <input
+              type="file"
+              accept=".xlsx,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv"
+              (change)="onFileSelected($event)" />
+            <span>{{ selectedFile()?.name ?? (i18n.isRtl() ? 'اختر ملف .xlsx أو .csv...' : 'Choose .xlsx or .csv file...') }}</span>
           </label>
 
           <button
             type="button"
             class="btn btn--primary"
+            data-tour-id="import-upload-btn"
             [disabled]="uploading() || !selectedFile()"
             (click)="uploadFile()">
             @if (uploading()) { {{ i18n.t('common.loading') }} } @else { {{ i18n.t('import.uploadBtn') }} }
           </button>
         </div>
+
+        @if (queuedBanner(); as queued) {
+          <div class="queued-alert" role="status">
+            <strong>{{ i18n.t('import.queuedTitle') }} (#{{ queued.hangfireJobId ?? queued.id.slice(0, 8) }})</strong>
+            <p>{{ i18n.t('import.queuedDesc') }}</p>
+          </div>
+        }
+
+        @if (activeProgress(); as prog) {
+          <div class="progress-panel" data-tour-id="import-live-progress">
+            <div class="progress-panel__top">
+              <strong>{{ prog.fileName }} — {{ prog.status }}</strong>
+              <span class="mono">{{ prog.processedRows }} / {{ prog.totalRows || '?' }}</span>
+            </div>
+            @if (prog.totalRows > 0) {
+              <div class="progress-track">
+                <div
+                  class="progress-fill"
+                  [style.width.%]="(prog.processedRows * 100) / prog.totalRows"></div>
+              </div>
+            }
+            @if (prog.message) {
+              <small class="progress-msg">{{ prog.message }}</small>
+            }
+          </div>
+        }
       </section>
 
       <section class="card table-card" data-tour-id="import-history">
         <header class="card-header">
           <h2>{{ i18n.t('import.historyTitle') }}</h2>
+          <a href="/hangfire" target="_blank" rel="noopener" class="btn btn--ghost btn--sm">
+            Hangfire Dashboard
+          </a>
         </header>
 
         @if (historyResource.isLoading()) {
@@ -66,6 +134,8 @@ import { PageGuideBannerComponent } from '../../shared/components/page-guide-ban
                 <tr>
                   <th>Date</th>
                   <th>File</th>
+                  <th>Status</th>
+                  <th>Job ID</th>
                   <th>Uploaded By</th>
                   <th class="num">Total</th>
                   <th class="num">Succeeded</th>
@@ -78,12 +148,22 @@ import { PageGuideBannerComponent } from '../../shared/components/page-guide-ban
                   <tr>
                     <td>{{ item.createdAtUtc | date:'short' }}</td>
                     <td><strong>{{ item.fileName }}</strong></td>
+                    <td>
+                      <span class="status-badge" [class]="'status-badge status-badge--' + item.status.toLowerCase()">
+                        {{ item.status }}
+                      </span>
+                    </td>
+                    <td class="mono">{{ item.hangfireJobId ?? '—' }}</td>
                     <td>{{ item.uploadedByEmail }}</td>
                     <td class="num mono">{{ item.totalRows }}</td>
                     <td class="num mono ok">{{ item.succeededRows }}</td>
                     <td class="num mono err">{{ item.failedRows }}</td>
                     <td class="actions-col">
-                      <button type="button" class="btn btn--ghost btn--sm" (click)="downloadReport(item.id)">
+                      <button
+                        type="button"
+                        class="btn btn--ghost btn--sm"
+                        [disabled]="item.status === 'Queued' || item.status === 'Processing'"
+                        (click)="downloadReport(item.id)">
                         Download CSV
                       </button>
                     </td>
@@ -97,6 +177,41 @@ import { PageGuideBannerComponent } from '../../shared/components/page-guide-ban
     </main>
   `,
   styles: [`
+    .page-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      flex-wrap: wrap;
+      gap: 1rem;
+    }
+
+    .rt-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.45rem;
+      padding: 0.35rem 0.75rem;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      font-weight: 600;
+      border: 1px solid var(--border-subtle);
+      background: var(--bg-surface);
+      color: var(--text-muted);
+    }
+
+    .rt-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--text-muted);
+    }
+
+    .rt-pill--online {
+      color: #0f766e;
+      border-color: #99f6e4;
+      background: #f0fdfa;
+      .rt-dot { background: #10b981; }
+    }
+
     .import-box {
       padding: 1.5rem;
       margin-bottom: 1.5rem;
@@ -106,7 +221,7 @@ import { PageGuideBannerComponent } from '../../shared/components/page-guide-ban
       display: flex;
       align-items: center;
       flex-wrap: wrap;
-      gap: 1rem;
+      gap: 0.75rem;
     }
 
     .file-picker {
@@ -122,7 +237,56 @@ import { PageGuideBannerComponent } from '../../shared/components/page-guide-ban
       input { display: none; }
     }
 
+    .queued-alert {
+      margin-top: 1rem;
+      padding: 0.85rem 1rem;
+      border-radius: var(--radius-sm);
+      background: #eff6ff;
+      border: 1px solid #bfdbfe;
+      color: #1e3a8a;
+
+      p { margin: 0.25rem 0 0; font-size: 0.85rem; }
+    }
+
+    .progress-panel {
+      margin-top: 1rem;
+      padding: 0.85rem 1rem;
+      border-radius: var(--radius-sm);
+      background: var(--bg-canvas);
+      border: 1px solid var(--border-subtle);
+    }
+
+    .progress-panel__top {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.85rem;
+      margin-bottom: 0.45rem;
+    }
+
+    .progress-track {
+      height: 8px;
+      border-radius: 999px;
+      background: var(--border-subtle);
+      overflow: hidden;
+    }
+
+    .progress-fill {
+      height: 100%;
+      background: #0f766e;
+      transition: width 220ms ease;
+    }
+
+    .progress-msg {
+      display: block;
+      margin-top: 0.4rem;
+      font-size: 0.78rem;
+      color: var(--text-muted);
+    }
+
     .card-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
       padding: 1rem 1.25rem;
       border-bottom: 1px solid var(--border-subtle);
 
@@ -157,15 +321,32 @@ import { PageGuideBannerComponent } from '../../shared/components/page-guide-ban
       .ok { color: var(--color-success); font-weight: 700; }
       .err { color: var(--color-danger); font-weight: 700; }
     }
+
+    .status-badge {
+      display: inline-block;
+      padding: 0.2rem 0.55rem;
+      border-radius: 999px;
+      font-size: 0.75rem;
+      font-weight: 600;
+    }
+
+    .status-badge--queued { background: #fef3c7; color: #92400e; }
+    .status-badge--processing { background: #dbeafe; color: #1e40af; }
+    .status-badge--completed { background: #d1fae5; color: #065f46; }
+    .status-badge--failed { background: #fee2e2; color: #991b1b; }
   `]
 })
-export class BulkImportComponent {
+export class BulkImportComponent implements OnInit, OnDestroy {
   private readonly api = inject(EnterpriseApiService);
   private readonly toast = inject(ToastService);
+  readonly signalr = inject(ImportSignalrService);
   readonly i18n = inject(I18nService);
 
   readonly selectedFile = signal<File | null>(null);
   readonly uploading = signal(false);
+  readonly downloadingSample = signal(false);
+  readonly queuedBanner = signal<ImportBatch | null>(null);
+  readonly activeProgress = signal(this.signalr.latestProgress());
 
   readonly historyResource = rxResource({
     loader: () => this.api.getImportHistory()
@@ -178,15 +359,25 @@ export class BulkImportComponent {
       targetId: 'import-steps',
       titleKey: 'import.downloadTemplate',
       descriptionKey: 'import.guideDesc',
-      fallbackTitle: 'Template & Upload',
-      fallbackDescription: 'Download the CSV template, populate rows, and upload to validate and import employees.'
+      fallbackTitle: 'Styled Excel Template (* = Required)',
+      fallbackDescription:
+        'Download the Excel (.xlsx) template: columns with a red asterisk (*) inside the blue header under the yellow banner are required. All columns are validated on upload.'
+    },
+    {
+      targetId: 'import-upload-btn',
+      titleKey: 'import.uploadBtn',
+      descriptionKey: 'import.queuedDesc',
+      fallbackTitle: 'Background Job & Real-Time Notification',
+      fallbackDescription:
+        'Uploads run asynchronously via Hangfire. When finished, the system automatically sends you a real-time SignalR notification and updates your history.'
     },
     {
       targetId: 'import-history',
       titleKey: 'import.historyTitle',
       descriptionKey: 'import.subtitle',
-      fallbackTitle: 'Import Audit & Reports',
-      fallbackDescription: 'Inspect succeeded/failed row counts and download row-by-row validation reports.'
+      fallbackTitle: 'Live Status & Validation Reports',
+      fallbackDescription:
+        'Watch batch status move from Queued -> Processing -> Completed in real time and download row-by-row CSV error/success reports.'
     }
   ];
 
@@ -194,22 +385,74 @@ export class BulkImportComponent {
     title: this.i18n.t('import.title'),
     tips: this.i18n.isRtl()
       ? [
-          'تنسيق التاريخ المطلوب في القالب هو YYYY-MM-DD.',
-          'تُحفظ الصفوف الصحيحة مباشرة حتى لو احتوى الملف على صفوف غير صالحة.'
+          'القالب يحتوي على شريط إرشادات أصفر وصف عناوين أزرق فاتح، والأعمدة المطلوبة مميزة بنجمة حمراء (*).',
+          'يتم التحقق من جميع الأعمدة عند الرفع (الاسم، البريد، القسم، تاريخ التعيين YYYY-MM-DD، الراتب، الفرع، بريد المدير، والبيانات البنكية).',
+          'تعمل عملية الاستيراد في الخلفية عبر Hangfire، وسنرسل لك إشعاراً فورياً عبر SignalR بمجرد الانتهاء دون الحاجة لتحديث الصفحة يدوياً.'
         ]
       : [
-          'Use yyyy-MM-dd format for HireDate inside the CSV template.',
-          'Valid rows are committed even if some rows fail validation or have duplicate emails.'
+          'The styled Excel (.xlsx) template features a yellow guidance banner, light-blue header row, dropdown lists (Lookups sheet), and a red asterisk (*) on every required column.',
+          'Every column is validated server-side upon upload (Email, HireDate YYYY-MM-DD <= today, positive Salary, Branch, ManagerEmail, Bank/IBAN).',
+          'Uploads are queued in Hangfire in the background; you will automatically receive a real-time SignalR notification as soon as processing finishes.'
         ]
   }));
+
+  private lastHandledCompletedBatchId: string | null = null;
+
+  constructor() {
+    effect(() => {
+      const progress = this.signalr.latestProgress();
+      this.activeProgress.set(progress);
+    });
+
+    effect(() => {
+      const completed = this.signalr.latestCompleted();
+      if (!completed || completed.batchId === this.lastHandledCompletedBatchId) {
+        return;
+      }
+
+      this.lastHandledCompletedBatchId = completed.batchId;
+      this.queuedBanner.set(null);
+
+      if (completed.status === 'Failed') {
+        this.toast.error('Import Failed', completed.message ?? `${completed.fileName} failed during background import.`);
+      } else {
+        this.toast.success(
+          this.i18n.isRtl() ? 'اكتمل الاستيراد' : 'Import Notification — Finished',
+          completed.message ?? `${completed.succeededRows}/${completed.totalRows} employees imported from ${completed.fileName}.`
+        );
+      }
+
+      this.historyResource.reload();
+    });
+  }
+
+  ngOnInit(): void {
+    void this.signalr.start();
+  }
+
+  ngOnDestroy(): void {
+    void this.signalr.stop();
+  }
 
   onFileSelected(event: Event): void {
     const input = event.target as HTMLInputElement;
     this.selectedFile.set(input.files?.[0] ?? null);
   }
 
-  downloadTemplate(): void {
-    this.api.downloadImportTemplate().subscribe((blob) => this.saveBlob(blob, 'employees-import-template.csv'));
+  downloadTemplate(sampleRows: number): void {
+    if (sampleRows > 1) {
+      this.downloadingSample.set(true);
+    }
+
+    this.api
+      .downloadImportTemplate(sampleRows, 'xlsx')
+      .pipe(finalize(() => this.downloadingSample.set(false)))
+      .subscribe((blob) => {
+        const name = sampleRows > 1
+          ? `employees-sample-${sampleRows}.xlsx`
+          : 'employees-import-template.xlsx';
+        this.saveBlob(blob, name);
+      });
   }
 
   uploadFile(): void {
@@ -222,7 +465,8 @@ export class BulkImportComponent {
       .pipe(finalize(() => this.uploading.set(false)))
       .subscribe({
         next: (batch) => {
-          this.toast.success('Import Complete', `${batch.succeededRows}/${batch.totalRows} employees imported.`);
+          this.queuedBanner.set(batch);
+          this.toast.info(this.i18n.t('import.queuedTitle'), this.i18n.t('import.queuedDesc'));
           this.selectedFile.set(null);
           this.historyResource.reload();
         }
@@ -242,4 +486,3 @@ export class BulkImportComponent {
     URL.revokeObjectURL(url);
   }
 }
-

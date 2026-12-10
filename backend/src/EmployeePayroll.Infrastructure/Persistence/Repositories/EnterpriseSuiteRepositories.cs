@@ -16,8 +16,16 @@ public sealed class ImportBatchRepository(ApplicationDbContext db) : IImportBatc
     public async Task<ImportBatch?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default) =>
         await db.ImportBatches.AsNoTracking().FirstOrDefaultAsync(x => x.Id == id, cancellationToken);
 
+    public async Task<ImportBatch?> GetTrackedByIdAsync(Guid id, CancellationToken cancellationToken = default) =>
+        await db.ImportBatches.FirstOrDefaultAsync(x => x.Id == id, cancellationToken);
+
     public async Task AddAsync(ImportBatch batch, CancellationToken cancellationToken = default) =>
         await db.ImportBatches.AddAsync(batch, cancellationToken);
+
+    public void Update(ImportBatch batch)
+    {
+        if (db.Entry(batch).State == EntityState.Detached) db.ImportBatches.Update(batch);
+    }
 }
 
 public sealed class HolidayRepository(ApplicationDbContext db) : IHolidayRepository

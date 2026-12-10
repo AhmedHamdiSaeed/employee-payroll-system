@@ -9,6 +9,7 @@ using Microsoft.AspNetCore.Mvc;
 
 namespace EmployeePayroll.IntegrationTests;
 
+[Collection("PayrollIntegration")]
 public sealed class EmployeesAndPayrollIntegrationTests : IClassFixture<PayrollApiFactory>
 {
     private static readonly Guid InactiveDanielId = Guid.Parse("11111111-1111-1111-1111-111111111110");

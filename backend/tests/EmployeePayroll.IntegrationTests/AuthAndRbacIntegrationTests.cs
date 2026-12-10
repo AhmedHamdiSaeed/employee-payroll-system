@@ -10,6 +10,7 @@ using Microsoft.AspNetCore.Mvc.Testing;
 
 namespace EmployeePayroll.IntegrationTests;
 
+[Collection("PayrollIntegration")]
 public sealed class AuthAndRbacIntegrationTests : IClassFixture<PayrollApiFactory>
 {
     private static readonly Guid MayaEmployeeId = Guid.Parse("11111111-1111-1111-1111-111111111101");

@@ -2,12 +2,14 @@ using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text;
+using ClosedXML.Excel;
 using EmployeePayroll.Application.DTOs.Enterprise;
 using EmployeePayroll.Domain.Enums;
 using FluentAssertions;
 
 namespace EmployeePayroll.IntegrationTests;
 
+[Collection("PayrollIntegration")]
 public sealed class EnterpriseSuiteIntegrationTests : IClassFixture<PayrollApiFactory>
 {
     private static readonly Guid MayaEmployeeId = Guid.Parse("11111111-1111-1111-1111-111111111101");
@@ -20,36 +22,131 @@ public sealed class EnterpriseSuiteIntegrationTests : IClassFixture<PayrollApiFa
     }
 
     [Fact]
-    public async Task BulkImport_MixedValidAndInvalidRows_ShouldSaveValidAndGenerateReport()
+    public async Task BulkImport_StyledExcelHangfireAndAllColumnValidation_ShouldCompleteAndNotify()
     {
         using var clerkClient = await _factory.CreateAuthenticatedClientAsync(
             "clerk@payrollpro.local", "DemoRole@2026!");
 
+        // 1. Download styled Excel template (.xlsx) and verify yellow banner + blue header + red * required markers
         var templateResp = await clerkClient.GetAsync("/api/imports/template");
         templateResp.StatusCode.Should().Be(HttpStatusCode.OK);
+        templateResp.Content.Headers.ContentType!.MediaType.Should()
+            .Be("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
 
-        var uniqueEmail = $"imported.{Guid.NewGuid():N}@payrollpro.local";
-        var csv = new StringBuilder()
-            .AppendLine("FullName,Email,JobTitle,Department,HireDate,BaseMonthlySalary,Status,BankName,Iban")
-            .AppendLine($"Tariq Zayd,{uniqueEmail},QA Lead,Engineering,2026-01-10,4100.00,Active,Nile Bank,EG001234")
-            .AppendLine("Bad Row,not-an-email,QA,Engineering,2099-01-01,-10,Active,,")
-            .ToString();
+        var templateBytes = await templateResp.Content.ReadAsByteArrayAsync();
+        using (var ms = new MemoryStream(templateBytes))
+        using (var wb = new XLWorkbook(ms))
+        {
+            var ws = wb.Worksheet("Employees");
+            ws.Cell(1, 1).Style.Fill.BackgroundColor.Color.ToArgb().Should()
+                .Be(XLColor.FromHtml("#FFF9C4").Color.ToArgb());
+            ws.Cell(3, 1).Style.Fill.BackgroundColor.Color.ToArgb().Should()
+                .Be(XLColor.FromHtml("#D9E1F2").Color.ToArgb());
+
+            // Required header cell contains red '*' rich text span
+            var rt = ws.Cell(3, 1).GetRichText().ToList();
+            rt.Should().Contain(s => s.Text.Contains('*') && s.FontColor.Color.ToArgb() == XLColor.Red.Color.ToArgb());
+        }
+
+        // 2. Download 1000-row realistic sample .xlsx
+        var sample1000Resp = await clerkClient.GetAsync("/api/imports/template?sampleRows=1000");
+        sample1000Resp.StatusCode.Should().Be(HttpStatusCode.OK);
+        var sample1000Bytes = await sample1000Resp.Content.ReadAsByteArrayAsync();
+        using (var ms1000 = new MemoryStream(sample1000Bytes))
+        using (var wb1000 = new XLWorkbook(ms1000))
+        {
+            var ws1000 = wb1000.Worksheet("Employees");
+            ws1000.LastRowUsed()!.RowNumber().Should().Be(1003); // 3 header/banner rows + 1000 data rows
+            ws1000.Cell(4, 1).GetString().Should().NotContain("Employee 1");
+        }
+
+        // 3. Build an .xlsx upload containing 1 valid row and 1 invalid row exercising multiple column validations
+        var uniqueEmail = $"tariq.{Guid.NewGuid():N}@payrollpro.local";
+        byte[] uploadXlsx;
+        using (var uploadWb = new XLWorkbook())
+        {
+            var uws = uploadWb.Worksheets.Add("Employees");
+            uws.Cell(1, 1).Value = "Banner instructions";
+            string[] headers =
+            [
+                "FullName *", "Email *", "JobTitle *", "Department *", "HireDate *",
+                "BaseMonthlySalary *", "Status *", "Branch", "ManagerEmail", "BankName", "Iban", "BankAccountNumber"
+            ];
+            for (var c = 0; c < headers.Length; c++)
+                uws.Cell(3, c + 1).Value = headers[c];
+
+            // Valid row
+            uws.Cell(4, 1).Value = "Tariq Zayd";
+            uws.Cell(4, 2).Value = uniqueEmail;
+            uws.Cell(4, 3).Value = "QA Lead";
+            uws.Cell(4, 4).Value = "Engineering";
+            uws.Cell(4, 5).Value = "2026-01-10";
+            uws.Cell(4, 6).Value = 4100.00;
+            uws.Cell(4, 7).Value = "Active";
+            uws.Cell(4, 8).Value = "Headquarters";
+            uws.Cell(4, 9).Value = "maya.lin@payrollpro.local";
+            uws.Cell(4, 10).Value = "CIB Egypt";
+            uws.Cell(4, 11).Value = "EG380019000500000000123456";
+            uws.Cell(4, 12).Value = "1000123456";
+
+            // Invalid row across multiple columns
+            uws.Cell(5, 1).Value = "Bad Row";
+            uws.Cell(5, 2).Value = "not-an-email";
+            uws.Cell(5, 3).Value = "QA";
+            uws.Cell(5, 4).Value = "Engineering";
+            uws.Cell(5, 5).Value = "2099-01-01";
+            uws.Cell(5, 6).Value = -10;
+            uws.Cell(5, 7).Value = "UnknownStatus";
+            uws.Cell(5, 8).Value = "NonExistentBranch";
+            uws.Cell(5, 9).Value = "missing.mgr@payrollpro.local";
+            uws.Cell(5, 11).Value = "BAD!";
+
+            using var outMs = new MemoryStream();
+            uploadWb.SaveAs(outMs);
+            uploadXlsx = outMs.ToArray();
+        }
 
         using var form = new MultipartFormDataContent();
-        form.Add(new ByteArrayContent(Encoding.UTF8.GetBytes(csv)), "file", "batch.csv");
+        form.Add(new ByteArrayContent(uploadXlsx), "file", "batch.xlsx");
 
         var uploadResp = await clerkClient.PostAsync("/api/imports/employees", form);
-        uploadResp.StatusCode.Should().Be(HttpStatusCode.OK);
-        var batch = await uploadResp.Content.ReadFromJsonAsync<ImportBatchDto>(PayrollApiFactory.JsonOptions);
-        batch!.TotalRows.Should().Be(2);
-        batch.SucceededRows.Should().Be(1);
-        batch.FailedRows.Should().Be(1);
+        uploadResp.StatusCode.Should().Be(HttpStatusCode.Accepted);
+        var queuedBatch = await uploadResp.Content.ReadFromJsonAsync<ImportBatchDto>(PayrollApiFactory.JsonOptions);
+        queuedBatch!.Status.Should().Be(ImportBatchStatus.Queued);
+        queuedBatch.HangfireJobId.Should().NotBeNullOrWhiteSpace();
 
-        var reportResp = await clerkClient.GetAsync($"/api/imports/{batch.Id}/report");
+        // 4. Wait for Hangfire background worker to finish processing
+        ImportBatchDto? completed = null;
+        for (var attempt = 0; attempt < 40; attempt++)
+        {
+            await Task.Delay(250);
+            var list = await clerkClient.GetFromJsonAsync<List<ImportBatchDto>>("/api/imports", PayrollApiFactory.JsonOptions);
+            var current = list?.FirstOrDefault(x => x.Id == queuedBatch.Id);
+            if (current is not null && current.Status is ImportBatchStatus.Completed or ImportBatchStatus.Failed)
+            {
+                completed = current;
+                break;
+            }
+        }
+
+        completed.Should().NotBeNull();
+        completed!.Status.Should().Be(ImportBatchStatus.Completed);
+        completed.TotalRows.Should().Be(2);
+        completed.SucceededRows.Should().Be(1);
+        completed.FailedRows.Should().Be(1);
+
+        var reportResp = await clerkClient.GetAsync($"/api/imports/{completed.Id}/report");
         reportResp.StatusCode.Should().Be(HttpStatusCode.OK);
         var reportCsv = await reportResp.Content.ReadAsStringAsync();
         reportCsv.Should().Contain("Succeeded");
         reportCsv.Should().Contain("Failed");
+        reportCsv.Should().Contain("NonExistentBranch");
+        reportCsv.Should().Contain("missing.mgr@payrollpro.local");
+
+        // 5. NotificationLog recorded for completion
+        using var hrClient = await _factory.CreateAuthenticatedClientAsync("hr@payrollpro.local", "HrAdmin@2026!");
+        var notifs = await hrClient.GetFromJsonAsync<List<NotificationLogDto>>("/api/notifications", PayrollApiFactory.JsonOptions);
+        notifs.Should().Contain(n => n.RecipientEmail == "clerk@payrollpro.local" && n.Subject.Contains("batch.xlsx"));
     }
 
     [Fact]

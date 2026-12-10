@@ -5,10 +5,28 @@ namespace EmployeePayroll.Application.Interfaces;
 
 public interface IImportService
 {
-    (string FileName, byte[] Content) GetEmployeesTemplate();
-    Task<ImportBatchDto> ImportEmployeesCsvAsync(string fileName, string csvContent, CancellationToken cancellationToken = default);
+    Task<(string FileName, string ContentType, byte[] Content)> GetEmployeesTemplateAsync(
+        int sampleRows = 1,
+        string format = "xlsx",
+        CancellationToken cancellationToken = default);
+    Task<ImportBatchDto> EnqueueEmployeesImportAsync(
+        string fileName,
+        byte[] fileBytes,
+        CancellationToken cancellationToken = default);
+    Task ProcessBatchAsync(Guid batchId, CancellationToken cancellationToken = default);
     Task<IReadOnlyList<ImportBatchDto>> GetHistoryAsync(CancellationToken cancellationToken = default);
     Task<(string FileName, byte[] Content)> DownloadReportAsync(Guid id, CancellationToken cancellationToken = default);
+}
+
+public interface IImportProgressNotifier
+{
+    Task NotifyProgressAsync(ImportProgressNotification notification, CancellationToken cancellationToken = default);
+    Task NotifyCompletedAsync(ImportProgressNotification notification, CancellationToken cancellationToken = default);
+}
+
+public interface IImportBackgroundScheduler
+{
+    string EnqueueEmployeeImport(Guid batchId);
 }
 
 public interface ILeaveAndHolidayService

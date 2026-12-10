@@ -4,10 +4,20 @@
     "secure": false,
     "changeOrigin": true
   },
+  "/hubs": {
+    "target": "http://localhost:5050",
+    "secure": false,
+    "changeOrigin": true,
+    "ws": true
+  },
+  "/hangfire": {
+    "target": "http://localhost:5050",
+    "secure": false,
+    "changeOrigin": true
+  },
   "/health": {
     "target": "http://localhost:5050",
     "secure": false,
     "changeOrigin": true
   }
 }
-

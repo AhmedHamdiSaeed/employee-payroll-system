@@ -13,10 +13,16 @@ namespace EmployeePayroll.API.Controllers;
 public sealed class ImportsController(IImportService importService) : ControllerBase
 {
     [HttpGet("template")]
-    public IActionResult DownloadTemplate()
+    public async Task<IActionResult> DownloadTemplate(
+        [FromQuery] int sampleRows = 1,
+        [FromQuery] string format = "xlsx",
+        CancellationToken cancellationToken = default)
     {
-        var (fileName, content) = importService.GetEmployeesTemplate();
-        return File(content, "text/csv", fileName);
+        var (fileName, contentType, content) = await importService.GetEmployeesTemplateAsync(
+            sampleRows,
+            format,
+            cancellationToken);
+        return File(content, contentType, fileName);
     }
 
     [HttpGet]
@@ -26,10 +32,10 @@ public sealed class ImportsController(IImportService importService) : Controller
     [HttpPost("employees")]
     public async Task<ActionResult<ImportBatchDto>> ImportEmployees(IFormFile file, CancellationToken cancellationToken)
     {
-        using var reader = new StreamReader(file.OpenReadStream(), Encoding.UTF8);
-        var csv = await reader.ReadToEndAsync(cancellationToken);
-        var batch = await importService.ImportEmployeesCsvAsync(file.FileName, csv, cancellationToken);
-        return Ok(batch);
+        await using var ms = new MemoryStream();
+        await file.CopyToAsync(ms, cancellationToken);
+        var batch = await importService.EnqueueEmployeesImportAsync(file.FileName, ms.ToArray(), cancellationToken);
+        return Accepted(batch);
     }
 
     [HttpGet("{id:guid}/report")]

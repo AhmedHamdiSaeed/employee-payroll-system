@@ -8,12 +8,17 @@ public class ImportBatch
     public Guid Id { get; set; }
     public string EntityType { get; set; } = "Employees";
     public string FileName { get; set; } = string.Empty;
+    public ImportBatchStatus Status { get; set; } = ImportBatchStatus.Queued;
+    public string? HangfireJobId { get; set; }
+    public string? ErrorMessage { get; set; }
+    public byte[]? SourceFileBytes { get; set; }
     public int TotalRows { get; set; }
     public int SucceededRows { get; set; }
     public int FailedRows { get; set; }
     public string UploadedByEmail { get; set; } = string.Empty;
     public string ResultReportCsv { get; set; } = string.Empty;
     public DateTimeOffset CreatedAtUtc { get; set; }
+    public DateTimeOffset? CompletedAtUtc { get; set; }
 }
 
 // Spec 04: Public Holidays & Leave Management

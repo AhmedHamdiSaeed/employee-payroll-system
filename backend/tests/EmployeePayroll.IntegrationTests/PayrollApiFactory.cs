@@ -16,6 +16,11 @@ using Microsoft.Extensions.Diagnostics.HealthChecks;
 
 namespace EmployeePayroll.IntegrationTests;
 
+[CollectionDefinition("PayrollIntegration")]
+public sealed class PayrollIntegrationCollection
+{
+}
+
 public sealed class PayrollApiFactory : WebApplicationFactory<Program>
 {
     private readonly SqliteConnection _connection;

@@ -18,6 +18,8 @@ public interface IEmployeeRepository
 
     Task<bool> ExistsByEmailAsync(string email, Guid? excludeEmployeeId = null, CancellationToken cancellationToken = default);
 
+    Task<Dictionary<string, Guid>> GetEmailIdMapAsync(CancellationToken cancellationToken = default);
+
     Task<IReadOnlyList<string>> GetDepartmentsAsync(CancellationToken cancellationToken = default);
 
     Task<IReadOnlyList<Employee>> GetAllActiveWithDetailsAsync(CancellationToken cancellationToken = default);

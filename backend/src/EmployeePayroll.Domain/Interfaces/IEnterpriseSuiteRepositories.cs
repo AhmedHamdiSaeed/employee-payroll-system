@@ -7,7 +7,9 @@ public interface IImportBatchRepository
 {
     Task<IReadOnlyList<ImportBatch>> GetAllAsync(CancellationToken cancellationToken = default);
     Task<ImportBatch?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default);
+    Task<ImportBatch?> GetTrackedByIdAsync(Guid id, CancellationToken cancellationToken = default);
     Task AddAsync(ImportBatch batch, CancellationToken cancellationToken = default);
+    void Update(ImportBatch batch);
 }
 
 public interface IHolidayRepository

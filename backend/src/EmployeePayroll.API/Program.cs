@@ -1,5 +1,6 @@
 using System.Text;
 using System.Text.Json.Serialization;
+using EmployeePayroll.API.Hubs;
 using EmployeePayroll.API.Middleware;
 using EmployeePayroll.API.Services;
 using EmployeePayroll.Application;
@@ -7,6 +8,9 @@ using EmployeePayroll.Application.Common;
 using EmployeePayroll.Application.Interfaces;
 using EmployeePayroll.Infrastructure;
 using EmployeePayroll.Infrastructure.Persistence;
+using Hangfire;
+using Hangfire.Dashboard;
+using Hangfire.SqlServer;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.AspNetCore.Mvc;
@@ -31,6 +35,9 @@ builder.Services.AddInfrastructure(builder.Configuration);
 
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<ICurrentUserService, CurrentUserService>();
+builder.Services.AddSignalR();
+builder.Services.AddScoped<IImportProgressNotifier, SignalRImportProgressNotifier>();
+builder.Services.AddScoped<IImportBackgroundScheduler, HangfireImportBackgroundScheduler>();
 
 builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
 builder.Services.AddProblemDetails();
@@ -85,6 +92,16 @@ builder.Services
 
         options.Events = new JwtBearerEvents
         {
+            OnMessageReceived = context =>
+            {
+                var accessToken = context.Request.Query["access_token"];
+                var path = context.HttpContext.Request.Path;
+                if (!string.IsNullOrEmpty(accessToken) && path.StartsWithSegments("/hubs"))
+                {
+                    context.Token = accessToken;
+                }
+                return Task.CompletedTask;
+            },
             OnChallenge = async context =>
             {
                 context.HandleResponse();
@@ -128,11 +145,39 @@ builder.Services.AddCors(options =>
     {
         policy.WithOrigins(allowedOrigins)
             .AllowAnyHeader()
-            .AllowAnyMethod();
+            .AllowAnyMethod()
+            .AllowCredentials();
     });
 });
 
 var connectionString = builder.Configuration.GetConnectionString("DefaultConnection")!;
+builder.Services.AddHangfire((_, config) =>
+{
+    config
+        .SetDataCompatibilityLevel(CompatibilityLevel.Version_180)
+        .UseSimpleAssemblyNameTypeSerializer()
+        .UseRecommendedSerializerSettings();
+
+    if (builder.Environment.IsEnvironment("Testing"))
+    {
+        config.UseInMemoryStorage();
+    }
+    else
+    {
+        config.UseSqlServerStorage(connectionString, new SqlServerStorageOptions
+        {
+            PrepareSchemaIfNecessary = true,
+            SchemaName = "Hangfire"
+        });
+    }
+});
+
+builder.Services.AddHangfireServer(options =>
+{
+    options.WorkerCount = 2;
+    options.SchedulePollingInterval = TimeSpan.FromSeconds(1);
+});
+
 builder.Services.AddHealthChecks()
     .AddSqlServer(connectionString, name: "sqlserver");
 
@@ -188,7 +233,13 @@ app.UseCors("FrontendCors");
 app.UseAuthentication();
 app.UseAuthorization();
 
+app.UseHangfireDashboard("/hangfire", new DashboardOptions
+{
+    Authorization = [new PermissiveHangfireDashboardAuthorizationFilter()]
+});
+
 app.MapControllers();
+app.MapHub<ImportProgressHub>("/hubs/imports");
 app.MapHealthChecks("/health", new HealthCheckOptions
 {
     ResponseWriter = async (context, report) =>
@@ -253,3 +304,8 @@ static async Task EnsureDatabaseReadyAsync(ApplicationDbContext dbContext)
 }
 
 public partial class Program { }
+
+file sealed class PermissiveHangfireDashboardAuthorizationFilter : IDashboardAuthorizationFilter
+{
+    public bool Authorize(DashboardContext context) => true;
+}

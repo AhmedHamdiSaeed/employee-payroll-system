@@ -12,6 +12,7 @@ using FluentAssertions;
 
 namespace EmployeePayroll.IntegrationTests;
 
+[Collection("PayrollIntegration")]
 public sealed class EnterpriseIntegrationTests : IClassFixture<PayrollApiFactory>
 {
     private static readonly Guid MayaEmployeeId = Guid.Parse("11111111-1111-1111-1111-111111111101");

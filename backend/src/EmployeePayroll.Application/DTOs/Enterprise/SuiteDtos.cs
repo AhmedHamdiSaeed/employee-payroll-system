@@ -7,11 +7,26 @@ public sealed record ImportBatchDto(
     Guid Id,
     string EntityType,
     string FileName,
+    ImportBatchStatus Status,
+    string? HangfireJobId,
+    string? ErrorMessage,
     int TotalRows,
     int SucceededRows,
     int FailedRows,
     string UploadedByEmail,
-    DateTimeOffset CreatedAtUtc);
+    DateTimeOffset CreatedAtUtc,
+    DateTimeOffset? CompletedAtUtc);
+
+public sealed record ImportProgressNotification(
+    Guid BatchId,
+    string FileName,
+    ImportBatchStatus Status,
+    int ProcessedRows,
+    int TotalRows,
+    int SucceededRows,
+    int FailedRows,
+    string UploadedByEmail,
+    string? Message);
 
 // Spec 04: Holidays & Leave
 public sealed record PublicHolidayDto(

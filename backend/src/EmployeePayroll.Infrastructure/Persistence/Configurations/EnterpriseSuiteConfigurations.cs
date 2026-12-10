@@ -13,6 +13,9 @@ public sealed class ImportBatchConfiguration : IEntityTypeConfiguration<ImportBa
         builder.Property(x => x.Id).ValueGeneratedNever();
         builder.Property(x => x.EntityType).IsRequired().HasMaxLength(40);
         builder.Property(x => x.FileName).IsRequired().HasMaxLength(200);
+        builder.Property(x => x.Status).HasConversion<string>().HasMaxLength(30);
+        builder.Property(x => x.HangfireJobId).HasMaxLength(64);
+        builder.Property(x => x.ErrorMessage).HasMaxLength(500);
         builder.Property(x => x.UploadedByEmail).IsRequired().HasMaxLength(256);
         builder.Property(x => x.ResultReportCsv).IsRequired();
     }

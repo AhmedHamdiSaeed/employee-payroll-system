@@ -1,5 +1,12 @@
 # Changelog
 
+## [3.1.0] - 2026-12-10 (`feat/full-seeding-excel-hangfire-signalr`)
+### Added
+- **Full System Seeding (`DatabaseSeeder`):** Idempotent startup seeding across all modules: Organization (`Branches`, `Departments`, `JobTitles`), `12` employees linked to org/managers/banks, `6` role demo users, `PublicHolidays`, `LeaveRequests`, `PayrollAdjustments`, `EmployeeLoans`, historical `Paid` `PayrollRun` (`2026-08`) with `PayslipSnapshots`, `NotificationLogs`, `EmployeeDocuments`, `CompanyAssets`, `ImportBatches`, and `AuditLogs`.
+- **Styled Excel Templates (`ClosedXML`):** Yellow instruction banner (`#FFF9C4`), light-blue header row (`#D9E1F2`), rich-text **red `*`** markers on required columns, `Lookups` sheet dropdowns, and full server-side all-column validation on upload.
+- **1,000-Employee Realistic Excel Dataset:** Added [`samples/employees-sample-1000.xlsx`](samples/employees-sample-1000.xlsx) + `GET /api/imports/template?sampleRows=1000` + UI download button generating 1,000 realistic multicultural employee records.
+- **Hangfire + SignalR Real-Time Imports:** Uploads return `202 Accepted` and process asynchronously in Hangfire (`/hangfire`), broadcasting live `ImportProgress` and `ImportCompleted` SignalR events over `/hubs/imports` with immediate toast notifications and Guided Tour documentation.
+
 ## [3.0.0] - 2026-12-10 (`feat/enterprise-suite-specs-03-09`)
 ### Added
 - **Spec 03 — Bulk Data Import (`/import`, `/api/imports`):** Downloadable UTF-8 CSV template, row-by-row validation with `CreateEmployeeRequestValidator`, persisted `ImportBatch` history, and per-row outcome CSV report download.
