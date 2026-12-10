@@ -3,7 +3,9 @@ using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text;
 using ClosedXML.Excel;
+using EmployeePayroll.Application.DTOs.Employees;
 using EmployeePayroll.Application.DTOs.Enterprise;
+using EmployeePayroll.Domain.Common;
 using EmployeePayroll.Domain.Enums;
 using FluentAssertions;
 
@@ -37,11 +39,23 @@ public sealed class EnterpriseSuiteIntegrationTests : IClassFixture<PayrollApiFa
         using (var ms = new MemoryStream(templateBytes))
         using (var wb = new XLWorkbook(ms))
         {
+            wb.Worksheets.Select(w => w.Name).Should().Contain(
+            [
+                "Branches", "Departments", "JobTitles", "Employees",
+                "PublicHolidays", "LeaveRequests", "EmployeeLoans",
+                "CompanyAssets", "EmployeeDocuments", "PayrollAdjustments", "Lookups"
+            ]);
+
+            foreach (var sheet in wb.Worksheets)
+            {
+                sheet.Cell(1, 1).Style.Fill.BackgroundColor.Color.ToArgb().Should()
+                    .Be(XLColor.FromHtml("#FFF9C4").Color.ToArgb());
+                sheet.Cell(3, 1).Style.Fill.BackgroundColor.Color.ToArgb().Should()
+                    .Be(XLColor.FromHtml("#D9E1F2").Color.ToArgb());
+            }
+
             var ws = wb.Worksheet("Employees");
-            ws.Cell(1, 1).Style.Fill.BackgroundColor.Color.ToArgb().Should()
-                .Be(XLColor.FromHtml("#FFF9C4").Color.ToArgb());
-            ws.Cell(3, 1).Style.Fill.BackgroundColor.Color.ToArgb().Should()
-                .Be(XLColor.FromHtml("#D9E1F2").Color.ToArgb());
+            ws.LastRowUsed()!.RowNumber().Should().Be(3); // Empty header-only template (0 data rows)
 
             // Required header cell contains red '*' rich text span
             var rt = ws.Cell(3, 1).GetRichText().ToList();
@@ -120,8 +134,8 @@ public sealed class EnterpriseSuiteIntegrationTests : IClassFixture<PayrollApiFa
         for (var attempt = 0; attempt < 40; attempt++)
         {
             await Task.Delay(250);
-            var list = await clerkClient.GetFromJsonAsync<List<ImportBatchDto>>("/api/imports", PayrollApiFactory.JsonOptions);
-            var current = list?.FirstOrDefault(x => x.Id == queuedBatch.Id);
+            var paged = await clerkClient.GetFromJsonAsync<PagedResult<ImportBatchDto>>("/api/imports?pageNumber=1&pageSize=20", PayrollApiFactory.JsonOptions);
+            var current = paged?.Items.FirstOrDefault(x => x.Id == queuedBatch.Id);
             if (current is not null && current.Status is ImportBatchStatus.Completed or ImportBatchStatus.Failed)
             {
                 completed = current;
@@ -135,18 +149,34 @@ public sealed class EnterpriseSuiteIntegrationTests : IClassFixture<PayrollApiFa
         completed.SucceededRows.Should().Be(1);
         completed.FailedRows.Should().Be(1);
 
+        // Download styled Excel report (.xlsx) and verify identical banner/header style across tabs
         var reportResp = await clerkClient.GetAsync($"/api/imports/{completed.Id}/report");
         reportResp.StatusCode.Should().Be(HttpStatusCode.OK);
-        var reportCsv = await reportResp.Content.ReadAsStringAsync();
-        reportCsv.Should().Contain("Succeeded");
-        reportCsv.Should().Contain("Failed");
-        reportCsv.Should().Contain("NonExistentBranch");
-        reportCsv.Should().Contain("missing.mgr@payrollpro.local");
+        var reportBytes = await reportResp.Content.ReadAsByteArrayAsync();
+        using (var rMs = new MemoryStream(reportBytes))
+        using (var rWb = new XLWorkbook(rMs))
+        {
+            rWb.Worksheets.Select(w => w.Name).Should().Contain(["Summary", "Employees"]);
+            foreach (var tab in rWb.Worksheets)
+            {
+                tab.Cell(1, 1).Style.Fill.BackgroundColor.Color.ToArgb().Should()
+                    .Be(XLColor.FromHtml("#FFF9C4").Color.ToArgb());
+                tab.Cell(3, 1).Style.Fill.BackgroundColor.Color.ToArgb().Should()
+                    .Be(XLColor.FromHtml("#D9E1F2").Color.ToArgb());
+            }
 
-        // 5. NotificationLog recorded for completion
+            var empReport = rWb.Worksheet("Employees");
+            var sheetText = string.Join(" | ", empReport.RowsUsed().Select(r => r.Cell(3).GetString() + " " + r.Cell(4).GetString()));
+            sheetText.Should().Contain("Succeeded");
+            sheetText.Should().Contain("Failed");
+            sheetText.Should().Contain("NonExistentBranch");
+            sheetText.Should().Contain("missing.mgr@payrollpro.local");
+        }
+
+        // 5. NotificationLog recorded for completion (paginated)
         using var hrClient = await _factory.CreateAuthenticatedClientAsync("hr@payrollpro.local", "HrAdmin@2026!");
-        var notifs = await hrClient.GetFromJsonAsync<List<NotificationLogDto>>("/api/notifications", PayrollApiFactory.JsonOptions);
-        notifs.Should().Contain(n => n.RecipientEmail == "clerk@payrollpro.local" && n.Subject.Contains("batch.xlsx"));
+        var notifs = await hrClient.GetFromJsonAsync<PagedResult<NotificationLogDto>>("/api/notifications?pageNumber=1&pageSize=50", PayrollApiFactory.JsonOptions);
+        notifs!.Items.Should().Contain(n => n.RecipientEmail == "clerk@payrollpro.local" && n.Subject.Contains("batch.xlsx"));
     }
 
     [Fact]
@@ -176,10 +206,10 @@ public sealed class EnterpriseSuiteIntegrationTests : IClassFixture<PayrollApiFa
         var approved = await approveResp.Content.ReadFromJsonAsync<LeaveRequestDto>(PayrollApiFactory.JsonOptions);
         approved!.Status.Should().Be(LeaveStatus.Approved);
 
-        var adjResp = await hrClient.GetAsync($"/api/employees/{SofiaEmployeeId}/adjustments?month=2026-04");
+        var adjResp = await hrClient.GetAsync($"/api/employees/{SofiaEmployeeId}/adjustments?month=2026-04&pageNumber=1&pageSize=20");
         adjResp.StatusCode.Should().Be(HttpStatusCode.OK);
-        var adjustments = await adjResp.Content.ReadFromJsonAsync<List<PayrollAdjustmentDto>>(PayrollApiFactory.JsonOptions);
-        adjustments.Should().Contain(a => a.Type == AdjustmentType.UnpaidLeave && a.Amount == 540.00m); // (5400/30)*3 = 540
+        var adjustments = await adjResp.Content.ReadFromJsonAsync<PagedResult<PayrollAdjustmentDto>>(PayrollApiFactory.JsonOptions);
+        adjustments!.Items.Should().Contain(a => a.Type == AdjustmentType.UnpaidLeave && a.Amount == 540.00m); // (5400/30)*3 = 540
     }
 
     [Fact]
@@ -221,10 +251,10 @@ public sealed class EnterpriseSuiteIntegrationTests : IClassFixture<PayrollApiFa
         var finFinalizeResp = await financeClient.PostAsync($"/api/payroll-runs/{draft.Id}/finalize", null);
         finFinalizeResp.StatusCode.Should().Be(HttpStatusCode.OK);
 
-        // Verify loan remaining balance decremented from 1000 -> 750
-        var loansAfterResp = await hrClient.GetAsync($"/api/loans?employeeId={MayaEmployeeId}");
-        var loansAfter = await loansAfterResp.Content.ReadFromJsonAsync<List<EmployeeLoanDto>>(PayrollApiFactory.JsonOptions);
-        loansAfter!.First(l => l.Id == loan!.Id).RemainingBalance.Should().Be(750.00m);
+        // Verify loan remaining balance decremented from 1000 -> 750 (paginated)
+        var loansAfterResp = await hrClient.GetAsync($"/api/loans?employeeId={MayaEmployeeId}&pageNumber=1&pageSize=20");
+        var loansAfter = await loansAfterResp.Content.ReadFromJsonAsync<PagedResult<EmployeeLoanDto>>(PayrollApiFactory.JsonOptions);
+        loansAfter!.Items.First(l => l.Id == loan!.Id).RemainingBalance.Should().Be(750.00m);
 
         // Export WPS disbursement file
         var wpsResp = await financeClient.GetAsync($"/api/payroll-runs/{draft.Id}/export-wps");
@@ -233,11 +263,11 @@ public sealed class EnterpriseSuiteIntegrationTests : IClassFixture<PayrollApiFa
         wpsText.Should().Contain("EDR");
         wpsText.Should().Contain("Maya Lin");
 
-        // Notifications queued
-        var notifResp = await hrClient.GetAsync("/api/notifications");
+        // Notifications queued (paginated)
+        var notifResp = await hrClient.GetAsync("/api/notifications?pageNumber=1&pageSize=50");
         notifResp.StatusCode.Should().Be(HttpStatusCode.OK);
-        var notifs = await notifResp.Content.ReadFromJsonAsync<List<NotificationLogDto>>(PayrollApiFactory.JsonOptions);
-        notifs.Should().Contain(n => n.RecipientEmail == "maya.lin@payrollpro.local" && n.Subject.Contains("2026-09"));
+        var notifs = await notifResp.Content.ReadFromJsonAsync<PagedResult<NotificationLogDto>>(PayrollApiFactory.JsonOptions);
+        notifs!.Items.Should().Contain(n => n.RecipientEmail == "maya.lin@payrollpro.local" && n.Subject.Contains("2026-09"));
 
         // EOSB Calculator (Spec 09)
         var eosbResp = await hrClient.GetAsync($"/api/employees/{MayaEmployeeId}/eosb?terminationDate=2028-03-15&reason=Termination");
@@ -340,10 +370,10 @@ public sealed class EnterpriseSuiteIntegrationTests : IClassFixture<PayrollApiFa
         for (var i = 0; i < 60; i++)
         {
             await Task.Delay(300);
-            var listResp = await hrClient.GetAsync("/api/imports");
+            var listResp = await hrClient.GetAsync("/api/imports?pageNumber=1&pageSize=20");
             if (!listResp.IsSuccessStatusCode) continue;
-            var list = await listResp.Content.ReadFromJsonAsync<List<ImportBatchDto>>(PayrollApiFactory.JsonOptions);
-            var current = list?.FirstOrDefault(x => x.Id == queued!.Id);
+            var paged = await listResp.Content.ReadFromJsonAsync<PagedResult<ImportBatchDto>>(PayrollApiFactory.JsonOptions);
+            var current = paged?.Items.FirstOrDefault(x => x.Id == queued!.Id);
             if (current is not null && current.Status is ImportBatchStatus.Completed or ImportBatchStatus.Failed)
             {
                 completed = current;
@@ -355,6 +385,57 @@ public sealed class EnterpriseSuiteIntegrationTests : IClassFixture<PayrollApiFa
         completed!.Status.Should().Be(ImportBatchStatus.Completed);
         completed.TotalRows.Should().BeGreaterThan(1050);
         completed.SucceededRows.Should().BeGreaterThan(1000);
+    }
+
+    [Fact]
+    public async Task EmployeeSearch_ShouldNormalizeSpacesAndMatchMissingVowelsAndTypos_AndPaginateAllEndpoints()
+    {
+        using var hrClient = await _factory.CreateAuthenticatedClientAsync("hr@payrollpro.local", "HrAdmin@2026!");
+
+        // Create "Ahmed Hamdi"
+        var uniqueEmail = $"ahmed.{Guid.NewGuid():N}@payrollpro.local";
+        var createResp = await hrClient.PostAsJsonAsync(
+            "/api/employees",
+            new CreateEmployeeRequest(
+                "Ahmed Hamdi",
+                uniqueEmail,
+                "Staff Engineer",
+                "Engineering",
+                new DateOnly(2025, 2, 1),
+                5000m,
+                EmployeeStatus.Active,
+                null,
+                null),
+            PayrollApiFactory.JsonOptions);
+        createResp.StatusCode.Should().Be(HttpStatusCode.Created);
+
+        // 1. Missing vowels ("ahmd") -> matches "Ahmed Hamdi"
+        var skelSearch = await hrClient.GetFromJsonAsync<PagedResult<EmployeeDto>>(
+            "/api/employees?searchTerm=ahmd&pageNumber=1&pageSize=20",
+            PayrollApiFactory.JsonOptions);
+        skelSearch!.Items.Should().Contain(e => e.Email == uniqueEmail);
+
+        // 2. Excess whitespace ("   Ahmed    Hamdi  ") -> matches "Ahmed Hamdi"
+        var spaceSearch = await hrClient.GetFromJsonAsync<PagedResult<EmployeeDto>>(
+            "/api/employees?searchTerm=" + Uri.EscapeDataString("   Ahmed    Hamdi  ") + "&pageNumber=1&pageSize=20",
+            PayrollApiFactory.JsonOptions);
+        spaceSearch!.Items.Should().Contain(e => e.Email == uniqueEmail);
+
+        // 3. Consonant typo ("ahmes") -> Trigram/Levenshtein fallback matches "Ahmed Hamdi"
+        var typoSearch = await hrClient.GetFromJsonAsync<PagedResult<EmployeeDto>>(
+            "/api/employees?searchTerm=ahmes&pageNumber=1&pageSize=20",
+            PayrollApiFactory.JsonOptions);
+        typoSearch!.Items.Should().Contain(e => e.Email == uniqueEmail);
+
+        // 4. Verify backend pagination across all master/suite object endpoints
+        (await hrClient.GetFromJsonAsync<PagedResult<BranchDto>>("/api/organization/branches?pageNumber=1&pageSize=2", PayrollApiFactory.JsonOptions))!.PageSize.Should().Be(2);
+        (await hrClient.GetFromJsonAsync<PagedResult<DepartmentEntityDto>>("/api/organization/departments?pageNumber=1&pageSize=3", PayrollApiFactory.JsonOptions))!.PageSize.Should().Be(3);
+        (await hrClient.GetFromJsonAsync<PagedResult<JobTitleEntityDto>>("/api/organization/job-titles?pageNumber=1&pageSize=4", PayrollApiFactory.JsonOptions))!.PageSize.Should().Be(4);
+        (await hrClient.GetFromJsonAsync<PagedResult<OrgChartNodeDto>>("/api/organization/chart?pageNumber=1&pageSize=2", PayrollApiFactory.JsonOptions))!.PageSize.Should().Be(2);
+        (await hrClient.GetFromJsonAsync<PagedResult<PublicHolidayDto>>("/api/holidays?pageNumber=1&pageSize=2", PayrollApiFactory.JsonOptions))!.PageSize.Should().Be(2);
+        (await hrClient.GetFromJsonAsync<PagedResult<LeaveRequestDto>>("/api/leaves?pageNumber=1&pageSize=2", PayrollApiFactory.JsonOptions))!.PageSize.Should().Be(2);
+        (await hrClient.GetFromJsonAsync<PagedResult<CompanyAssetDto>>("/api/assets?pageNumber=1&pageSize=2", PayrollApiFactory.JsonOptions))!.PageSize.Should().Be(2);
+        (await hrClient.GetFromJsonAsync<PagedResult<PayrollRunSummaryDto>>("/api/payroll-runs?pageNumber=1&pageSize=2", PayrollApiFactory.JsonOptions))!.PageSize.Should().Be(2);
     }
 }
 

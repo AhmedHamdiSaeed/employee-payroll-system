@@ -24,6 +24,7 @@ import {
   PayrollConfiguration,
   PayrollRunDetail,
   PayrollRunSummary,
+  PayslipSnapshotSummary,
   PublicHoliday,
   TerminationReason,
   UpdatePayrollConfigurationPayload
@@ -34,13 +35,25 @@ export class EnterpriseApiService {
   private readonly http = inject(HttpClient);
   private readonly api = environment.apiBaseUrl;
 
+  private pageParams(pageNumber = 1, pageSize = 20): HttpParams {
+    return new HttpParams().set('pageNumber', pageNumber).set('pageSize', pageSize);
+  }
+
   // Payroll Runs & Exports
-  getPayrollRuns(): Observable<PayrollRunSummary[]> {
-    return this.http.get<PayrollRunSummary[]>(`${this.api}/payroll-runs`);
+  getPayrollRuns(pageNumber = 1, pageSize = 20): Observable<PagedResult<PayrollRunSummary>> {
+    return this.http.get<PagedResult<PayrollRunSummary>>(`${this.api}/payroll-runs`, {
+      params: this.pageParams(pageNumber, pageSize)
+    });
   }
 
   getPayrollRunById(id: string): Observable<PayrollRunDetail> {
     return this.http.get<PayrollRunDetail>(`${this.api}/payroll-runs/${id}`);
+  }
+
+  getPayrollRunSnapshots(id: string, pageNumber = 1, pageSize = 20): Observable<PagedResult<PayslipSnapshotSummary>> {
+    return this.http.get<PagedResult<PayslipSnapshotSummary>>(`${this.api}/payroll-runs/${id}/snapshots`, {
+      params: this.pageParams(pageNumber, pageSize)
+    });
   }
 
   createOrRecalculateDraftRun(payPeriod: string): Observable<PayrollRunDetail> {
@@ -68,9 +81,9 @@ export class EnterpriseApiService {
   }
 
   // Adjustments
-  getAdjustments(employeeId: string, month: string): Observable<PayrollAdjustment[]> {
-    const params = new HttpParams().set('month', month);
-    return this.http.get<PayrollAdjustment[]>(`${this.api}/employees/${employeeId}/adjustments`, { params });
+  getAdjustments(employeeId: string, month: string, pageNumber = 1, pageSize = 20): Observable<PagedResult<PayrollAdjustment>> {
+    const params = this.pageParams(pageNumber, pageSize).set('month', month);
+    return this.http.get<PagedResult<PayrollAdjustment>>(`${this.api}/employees/${employeeId}/adjustments`, { params });
   }
 
   createAdjustment(payload: CreatePayrollAdjustmentPayload): Observable<PayrollAdjustment> {
@@ -104,16 +117,14 @@ export class EnterpriseApiService {
   }
 
   // Spec 03: Bulk Imports
-  downloadImportTemplate(sampleRows = 1, format: 'xlsx' | 'csv' = 'xlsx', multiSheet = false): Observable<Blob> {
-    const params = new HttpParams()
-      .set('sampleRows', sampleRows)
-      .set('format', format)
-      .set('multiSheet', multiSheet);
-    return this.http.get(`${this.api}/imports/template`, { params, responseType: 'blob' });
+  downloadImportTemplate(): Observable<Blob> {
+    return this.http.get(`${this.api}/imports/template`, { responseType: 'blob' });
   }
 
-  getImportHistory(): Observable<ImportBatch[]> {
-    return this.http.get<ImportBatch[]>(`${this.api}/imports`);
+  getImportHistory(pageNumber = 1, pageSize = 20): Observable<PagedResult<ImportBatch>> {
+    return this.http.get<PagedResult<ImportBatch>>(`${this.api}/imports`, {
+      params: this.pageParams(pageNumber, pageSize)
+    });
   }
 
   uploadEmployeesCsv(file: File): Observable<ImportBatch> {
@@ -127,8 +138,10 @@ export class EnterpriseApiService {
   }
 
   // Spec 04: Holidays & Leaves
-  getHolidays(): Observable<PublicHoliday[]> {
-    return this.http.get<PublicHoliday[]>(`${this.api}/holidays`);
+  getHolidays(pageNumber = 1, pageSize = 20): Observable<PagedResult<PublicHoliday>> {
+    return this.http.get<PagedResult<PublicHoliday>>(`${this.api}/holidays`, {
+      params: this.pageParams(pageNumber, pageSize)
+    });
   }
 
   createHoliday(payload: { name: string; date: string; isRecurring: boolean }): Observable<PublicHoliday> {
@@ -139,8 +152,10 @@ export class EnterpriseApiService {
     return this.http.delete<void>(`${this.api}/holidays/${id}`);
   }
 
-  getLeaves(): Observable<LeaveRequest[]> {
-    return this.http.get<LeaveRequest[]>(`${this.api}/leaves`);
+  getLeaves(pageNumber = 1, pageSize = 20): Observable<PagedResult<LeaveRequest>> {
+    return this.http.get<PagedResult<LeaveRequest>>(`${this.api}/leaves`, {
+      params: this.pageParams(pageNumber, pageSize)
+    });
   }
 
   submitLeave(payload: {
@@ -162,8 +177,10 @@ export class EnterpriseApiService {
   }
 
   // Spec 05: Organization Master
-  getBranches(): Observable<Branch[]> {
-    return this.http.get<Branch[]>(`${this.api}/organization/branches`);
+  getBranches(pageNumber = 1, pageSize = 20): Observable<PagedResult<Branch>> {
+    return this.http.get<PagedResult<Branch>>(`${this.api}/organization/branches`, {
+      params: this.pageParams(pageNumber, pageSize)
+    });
   }
 
   createBranch(payload: { code: string; name: string; city: string; country: string }): Observable<Branch> {
@@ -174,8 +191,10 @@ export class EnterpriseApiService {
     return this.http.delete<void>(`${this.api}/organization/branches/${id}`);
   }
 
-  getOrgDepartments(): Observable<DepartmentEntity[]> {
-    return this.http.get<DepartmentEntity[]>(`${this.api}/organization/departments`);
+  getOrgDepartments(pageNumber = 1, pageSize = 20): Observable<PagedResult<DepartmentEntity>> {
+    return this.http.get<PagedResult<DepartmentEntity>>(`${this.api}/organization/departments`, {
+      params: this.pageParams(pageNumber, pageSize)
+    });
   }
 
   createOrgDepartment(payload: { code: string; name: string; costCenter: string }): Observable<DepartmentEntity> {
@@ -186,8 +205,10 @@ export class EnterpriseApiService {
     return this.http.delete<void>(`${this.api}/organization/departments/${id}`);
   }
 
-  getJobTitles(): Observable<JobTitleEntity[]> {
-    return this.http.get<JobTitleEntity[]>(`${this.api}/organization/job-titles`);
+  getJobTitles(pageNumber = 1, pageSize = 20): Observable<PagedResult<JobTitleEntity>> {
+    return this.http.get<PagedResult<JobTitleEntity>>(`${this.api}/organization/job-titles`, {
+      params: this.pageParams(pageNumber, pageSize)
+    });
   }
 
   createJobTitle(payload: { code: string; title: string }): Observable<JobTitleEntity> {
@@ -198,13 +219,17 @@ export class EnterpriseApiService {
     return this.http.delete<void>(`${this.api}/organization/job-titles/${id}`);
   }
 
-  getOrgChart(): Observable<OrgChartNode[]> {
-    return this.http.get<OrgChartNode[]>(`${this.api}/organization/chart`);
+  getOrgChart(pageNumber = 1, pageSize = 20): Observable<PagedResult<OrgChartNode>> {
+    return this.http.get<PagedResult<OrgChartNode>>(`${this.api}/organization/chart`, {
+      params: this.pageParams(pageNumber, pageSize)
+    });
   }
 
   // Spec 06: Loans
-  getLoans(): Observable<EmployeeLoan[]> {
-    return this.http.get<EmployeeLoan[]>(`${this.api}/loans`);
+  getLoans(pageNumber = 1, pageSize = 20): Observable<PagedResult<EmployeeLoan>> {
+    return this.http.get<PagedResult<EmployeeLoan>>(`${this.api}/loans`, {
+      params: this.pageParams(pageNumber, pageSize)
+    });
   }
 
   createLoan(payload: {
@@ -222,13 +247,17 @@ export class EnterpriseApiService {
   }
 
   // Spec 07: Notifications
-  getNotifications(): Observable<NotificationLog[]> {
-    return this.http.get<NotificationLog[]>(`${this.api}/notifications`);
+  getNotifications(pageNumber = 1, pageSize = 20): Observable<PagedResult<NotificationLog>> {
+    return this.http.get<PagedResult<NotificationLog>>(`${this.api}/notifications`, {
+      params: this.pageParams(pageNumber, pageSize)
+    });
   }
 
   // Spec 08: Documents & Assets
-  getDocuments(employeeId: string): Observable<EmployeeDocument[]> {
-    return this.http.get<EmployeeDocument[]>(`${this.api}/employees/${employeeId}/documents`);
+  getDocuments(employeeId: string, pageNumber = 1, pageSize = 20): Observable<PagedResult<EmployeeDocument>> {
+    return this.http.get<PagedResult<EmployeeDocument>>(`${this.api}/employees/${employeeId}/documents`, {
+      params: this.pageParams(pageNumber, pageSize)
+    });
   }
 
   addDocument(payload: {
@@ -245,8 +274,10 @@ export class EnterpriseApiService {
     return this.http.delete<void>(`${this.api}/documents/${id}`);
   }
 
-  getAssets(): Observable<CompanyAsset[]> {
-    return this.http.get<CompanyAsset[]>(`${this.api}/assets`);
+  getAssets(pageNumber = 1, pageSize = 20): Observable<PagedResult<CompanyAsset>> {
+    return this.http.get<PagedResult<CompanyAsset>>(`${this.api}/assets`, {
+      params: this.pageParams(pageNumber, pageSize)
+    });
   }
 
   createAsset(payload: { assetTag: string; name: string; category: string }): Observable<CompanyAsset> {

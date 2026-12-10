@@ -23,6 +23,40 @@ public sealed class PayrollRunRepository : IPayrollRunRepository
             .ToListAsync(cancellationToken);
     }
 
+    public async Task<PagedResult<PayrollRun>> GetPagedAsync(
+        int pageNumber,
+        int pageSize,
+        CancellationToken cancellationToken = default)
+    {
+        return await _dbContext.PayrollRuns
+            .AsNoTracking()
+            .ToPagedResultAsync(
+                q => q.OrderByDescending(r => r.PayPeriod),
+                items => items.OrderByDescending(r => r.PayPeriod),
+                _dbContext.Database.IsSqlServer(),
+                pageNumber,
+                pageSize,
+                cancellationToken);
+    }
+
+    public async Task<PagedResult<PayslipSnapshot>> GetSnapshotsPagedAsync(
+        Guid payrollRunId,
+        int pageNumber,
+        int pageSize,
+        CancellationToken cancellationToken = default)
+    {
+        return await _dbContext.PayslipSnapshots
+            .AsNoTracking()
+            .Where(s => s.PayrollRunId == payrollRunId)
+            .ToPagedResultAsync(
+                q => q.OrderBy(s => s.EmployeeName),
+                items => items.OrderBy(s => s.EmployeeName, StringComparer.OrdinalIgnoreCase),
+                _dbContext.Database.IsSqlServer(),
+                pageNumber,
+                pageSize,
+                cancellationToken);
+    }
+
     public async Task<PayrollRun?> GetByIdAsync(
         Guid id,
         bool includeSnapshots = true,
@@ -98,6 +132,25 @@ public sealed class PayrollAdjustmentRepository : IPayrollAdjustmentRepository
             .ToListAsync(cancellationToken);
 
         return items.OrderByDescending(a => a.CreatedAtUtc).ToList();
+    }
+
+    public async Task<PagedResult<PayrollAdjustment>> GetPagedForEmployeePeriodAsync(
+        Guid employeeId,
+        string payPeriod,
+        int pageNumber,
+        int pageSize,
+        CancellationToken cancellationToken = default)
+    {
+        return await _dbContext.PayrollAdjustments
+            .AsNoTracking()
+            .Where(a => a.EmployeeId == employeeId && a.PayPeriod == payPeriod)
+            .ToPagedResultAsync(
+                q => q.OrderByDescending(a => a.CreatedAtUtc),
+                items => items.OrderByDescending(a => a.CreatedAtUtc),
+                _dbContext.Database.IsSqlServer(),
+                pageNumber,
+                pageSize,
+                cancellationToken);
     }
 
     public async Task<IReadOnlyList<PayrollAdjustment>> GetForPeriodAsync(

@@ -11,12 +11,13 @@ import { PageHelpTopic, TourStep } from '../../core/services/guided-tour.service
 import { I18nService } from '../../core/services/i18n.service';
 import { ToastService } from '../../core/services/toast.service';
 import { PageGuideBannerComponent } from '../../shared/components/page-guide-banner.component';
+import { PaginationBarComponent } from '../../shared/components/pagination-bar.component';
 import { todayIsoDate } from '../../shared/validators/employee.validators';
 
 @Component({
   selector: 'app-leaves-holidays',
   standalone: true,
-  imports: [DatePipe, ReactiveFormsModule, PageGuideBannerComponent],
+  imports: [DatePipe, ReactiveFormsModule, PageGuideBannerComponent, PaginationBarComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <main class="page-container">
@@ -117,6 +118,17 @@ import { todayIsoDate } from '../../shared/validators/employee.validators';
               </tbody>
             </table>
           </div>
+
+          <app-pagination-bar
+            [pageNumber]="leavesPage()"
+            [pageSize]="leavesSize()"
+            [totalCount]="leavesResource.value()?.totalCount ?? 0"
+            [totalPages]="leavesResource.value()?.totalPages ?? 0"
+            [hasPreviousPage]="leavesResource.value()?.hasPreviousPage ?? false"
+            [hasNextPage]="leavesResource.value()?.hasNextPage ?? false"
+            [itemCount]="leaves().length"
+            (pageChange)="leavesPage.set($event)"
+            (pageSizeChange)="leavesSize.set($event); leavesPage.set(1)" />
         </section>
 
         <section class="card panel" data-tour-id="leaves-holidays">
@@ -147,6 +159,17 @@ import { todayIsoDate } from '../../shared/validators/employee.validators';
               </li>
             }
           </ul>
+
+          <app-pagination-bar
+            [pageNumber]="holidaysPage()"
+            [pageSize]="holidaysSize()"
+            [totalCount]="holidaysResource.value()?.totalCount ?? 0"
+            [totalPages]="holidaysResource.value()?.totalPages ?? 0"
+            [hasPreviousPage]="holidaysResource.value()?.hasPreviousPage ?? false"
+            [hasNextPage]="holidaysResource.value()?.hasNextPage ?? false"
+            [itemCount]="holidays().length"
+            [showPageSize]="false"
+            (pageChange)="holidaysPage.set($event)" />
         </section>
       </div>
     </main>
@@ -188,6 +211,10 @@ export class LeavesHolidaysComponent {
   readonly i18n = inject(I18nService);
 
   readonly busy = signal(false);
+  readonly leavesPage = signal(1);
+  readonly leavesSize = signal(10);
+  readonly holidaysPage = signal(1);
+  readonly holidaysSize = signal(10);
 
   readonly employeesResource = rxResource({
     loader: () =>
@@ -196,12 +223,18 @@ export class LeavesHolidaysComponent {
         : of({ items: [], pageNumber: 1, pageSize: 10, totalCount: 0, totalPages: 0, hasPreviousPage: false, hasNextPage: false })
   });
 
-  readonly leavesResource = rxResource({ loader: () => this.enterpriseApi.getLeaves() });
-  readonly holidaysResource = rxResource({ loader: () => this.enterpriseApi.getHolidays() });
+  readonly leavesResource = rxResource({
+    request: () => ({ p: this.leavesPage(), s: this.leavesSize() }),
+    loader: ({ request }) => this.enterpriseApi.getLeaves(request.p, request.s)
+  });
+  readonly holidaysResource = rxResource({
+    request: () => ({ p: this.holidaysPage(), s: this.holidaysSize() }),
+    loader: ({ request }) => this.enterpriseApi.getHolidays(request.p, request.s)
+  });
 
   readonly employees = computed(() => this.employeesResource.value()?.items ?? []);
-  readonly leaves = computed(() => this.leavesResource.value() ?? []);
-  readonly holidays = computed(() => this.holidaysResource.value() ?? []);
+  readonly leaves = computed(() => this.leavesResource.value()?.items ?? []);
+  readonly holidays = computed(() => this.holidaysResource.value()?.items ?? []);
 
   readonly leaveForm = new FormGroup({
     employeeId: new FormControl(this.authService.employeeId() ?? '', { nonNullable: true }),

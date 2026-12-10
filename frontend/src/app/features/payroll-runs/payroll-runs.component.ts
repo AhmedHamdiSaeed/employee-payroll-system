@@ -2,7 +2,7 @@ import { CurrencyPipe, DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
-import { finalize } from 'rxjs';
+import { EMPTY, finalize } from 'rxjs';
 import { PayrollRunDetail } from '../../core/models/enterprise.models';
 import { AuthService } from '../../core/services/auth.service';
 import { EnterpriseApiService } from '../../core/services/enterprise-api.service';
@@ -10,12 +10,13 @@ import { PageHelpTopic, TourStep } from '../../core/services/guided-tour.service
 import { I18nService } from '../../core/services/i18n.service';
 import { ToastService } from '../../core/services/toast.service';
 import { PageGuideBannerComponent } from '../../shared/components/page-guide-banner.component';
+import { PaginationBarComponent } from '../../shared/components/pagination-bar.component';
 import { currentYearMonth } from '../../shared/validators/employee.validators';
 
 @Component({
   selector: 'app-payroll-runs',
   standalone: true,
-  imports: [CurrencyPipe, DatePipe, RouterLink, PageGuideBannerComponent],
+  imports: [CurrencyPipe, DatePipe, RouterLink, PageGuideBannerComponent, PaginationBarComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <main class="page-container">
@@ -139,6 +140,17 @@ import { currentYearMonth } from '../../shared/validators/employee.validators';
               </tbody>
             </table>
           </div>
+
+          <app-pagination-bar
+            [pageNumber]="runsPage()"
+            [pageSize]="runsSize()"
+            [totalCount]="runsResource.value()?.totalCount ?? 0"
+            [totalPages]="runsResource.value()?.totalPages ?? 0"
+            [hasPreviousPage]="runsResource.value()?.hasPreviousPage ?? false"
+            [hasNextPage]="runsResource.value()?.hasNextPage ?? false"
+            [itemCount]="runs().length"
+            (pageChange)="runsPage.set($event)"
+            (pageSizeChange)="runsSize.set($event); runsPage.set(1)" />
         }
       </section>
 
@@ -173,7 +185,7 @@ import { currentYearMonth } from '../../shared/validators/employee.validators';
                 </tr>
               </thead>
               <tbody>
-                @for (s of detail.snapshots; track s.id) {
+                @for (s of snapshots(); track s.id) {
                   <tr>
                     <td>
                       <strong>{{ s.employeeName }}</strong>
@@ -196,6 +208,18 @@ import { currentYearMonth } from '../../shared/validators/employee.validators';
               </tbody>
             </table>
           </div>
+
+          <app-pagination-bar
+            class="no-print"
+            [pageNumber]="snapPage()"
+            [pageSize]="snapSize()"
+            [totalCount]="snapshotsResource.value()?.totalCount ?? detail.employeeCount"
+            [totalPages]="snapshotsResource.value()?.totalPages ?? 0"
+            [hasPreviousPage]="snapshotsResource.value()?.hasPreviousPage ?? false"
+            [hasNextPage]="snapshotsResource.value()?.hasNextPage ?? false"
+            [itemCount]="snapshots().length"
+            (pageChange)="snapPage.set($event)"
+            (pageSizeChange)="snapSize.set($event); snapPage.set(1)" />
 
           <!-- Printable batch pay stubs -->
           <div class="print-only">
@@ -326,6 +350,10 @@ export class PayrollRunsComponent {
   readonly payPeriod = signal(currentYearMonth());
   readonly busy = signal(false);
   readonly selectedRun = signal<PayrollRunDetail | null>(null);
+  readonly runsPage = signal(1);
+  readonly runsSize = signal(10);
+  readonly snapPage = signal(1);
+  readonly snapSize = signal(15);
 
   readonly tourSteps: TourStep[] = [
     {
@@ -362,10 +390,23 @@ export class PayrollRunsComponent {
   }));
 
   readonly runsResource = rxResource({
-    loader: () => this.enterpriseApi.getPayrollRuns()
+    request: () => ({ p: this.runsPage(), s: this.runsSize() }),
+    loader: ({ request }) => this.enterpriseApi.getPayrollRuns(request.p, request.s)
   });
 
-  readonly runs = computed(() => this.runsResource.value() ?? []);
+  readonly snapshotsResource = rxResource({
+    request: () => {
+      const run = this.selectedRun();
+      return run ? { id: run.id, p: this.snapPage(), s: this.snapSize() } : undefined;
+    },
+    loader: ({ request }) =>
+      request
+        ? this.enterpriseApi.getPayrollRunSnapshots(request.id, request.p, request.s)
+        : EMPTY
+  });
+
+  readonly runs = computed(() => this.runsResource.value()?.items ?? []);
+  readonly snapshots = computed(() => this.snapshotsResource.value()?.items ?? this.selectedRun()?.snapshots ?? []);
 
   generateDraft(): void {
     const period = this.payPeriod();
@@ -384,6 +425,7 @@ export class PayrollRunsComponent {
   }
 
   selectRun(id: string): void {
+    this.snapPage.set(1);
     this.enterpriseApi.getPayrollRunById(id).subscribe((detail) => {
       this.selectedRun.set(detail);
     });

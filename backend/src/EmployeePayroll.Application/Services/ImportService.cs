@@ -6,6 +6,7 @@ using ClosedXML.Excel;
 using EmployeePayroll.Application.DTOs.Employees;
 using EmployeePayroll.Application.DTOs.Enterprise;
 using EmployeePayroll.Application.Interfaces;
+using EmployeePayroll.Domain.Common;
 using EmployeePayroll.Domain.Entities;
 using EmployeePayroll.Domain.Enums;
 using EmployeePayroll.Domain.Exceptions;
@@ -104,6 +105,30 @@ public sealed partial class ImportService : IImportService
         new("ExpiresOn", "ExpiresOn", false, 16)
     ];
 
+    private static readonly ColumnSpec[] LookupColumns =
+    [
+        new("Status", "Status", true, 18),
+        new("Departments", "Departments", false, 26),
+        new("Branches", "Branches", false, 26),
+        new("JobTitles", "JobTitles", false, 30)
+    ];
+
+    private static readonly ColumnSpec[] ReportSummaryColumns =
+    [
+        new("Sheet", "Sheet", true, 24),
+        new("TotalRows", "TotalRows", true, 16),
+        new("Succeeded", "Succeeded", true, 16),
+        new("Failed", "Failed", true, 16)
+    ];
+
+    private static readonly ColumnSpec[] ReportRowColumns =
+    [
+        new("RowNumber", "RowNumber", true, 14),
+        new("Key", "Key", false, 34),
+        new("Result", "Result", true, 16),
+        new("Details", "Details", false, 60)
+    ];
+
     private static readonly ColumnSpec[] AdjustmentColumns =
     [
         new("EmployeeEmail", "EmployeeEmail", true, 34),
@@ -173,16 +198,18 @@ public sealed partial class ImportService : IImportService
     }
 
     public async Task<(string FileName, string ContentType, byte[] Content)> GetEmployeesTemplateAsync(
-        int sampleRows = 1,
+        int sampleRows = 0,
         string format = "xlsx",
-        bool multiSheet = false,
+        bool multiSheet = true,
         CancellationToken cancellationToken = default)
     {
-        var boundedRows = Math.Clamp(sampleRows, 1, 5000);
+        var boundedRows = Math.Clamp(sampleRows, 0, 5000);
 
         if (string.Equals(format, "csv", StringComparison.OrdinalIgnoreCase))
         {
-            var dataset = RealisticEmployeeDatasetGenerator.Generate(boundedRows);
+            var dataset = boundedRows > 0
+                ? RealisticEmployeeDatasetGenerator.Generate(boundedRows)
+                : [];
             var csv = new StringBuilder();
             csv.AppendLine(string.Join(",", EmployeeColumns.Select(c => c.Key)));
             foreach (var r in dataset)
@@ -202,32 +229,42 @@ public sealed partial class ImportService : IImportService
                     EscapeCsv(r.BankAccountNumber)));
             }
 
-            var csvFileName = boundedRows > 1
+            var csvFileName = boundedRows > 0
                 ? $"employees-sample-{boundedRows}.csv"
                 : "employees-import-template.csv";
             return (csvFileName, CsvContentType, Encoding.UTF8.GetBytes(csv.ToString()));
         }
 
-        if (multiSheet)
-        {
-            var fullDataset = RealisticEmployeeDatasetGenerator.GenerateFullSystemDataset(boundedRows);
-            var fullBytes = BuildFullSystemStyledWorkbook(fullDataset);
-            var fullName = $"payrollpro-full-seed-{boundedRows}.xlsx";
-            return (fullName, ExcelContentType, fullBytes);
-        }
-
-        var singleDataset = RealisticEmployeeDatasetGenerator.Generate(boundedRows);
         var branches = await _organizationRepository.GetBranchesAsync(cancellationToken);
         var departments = await _organizationRepository.GetDepartmentsAsync(cancellationToken);
         var jobTitles = await _organizationRepository.GetJobTitlesAsync(cancellationToken);
+        var lookupBranches = branches.Select(b => b.Name).ToList();
+        var lookupDepartments = departments.Select(d => d.Name).ToList();
+        var lookupJobTitles = jobTitles.Select(j => j.Title).ToList();
+
+        if (multiSheet)
+        {
+            var fullDataset = boundedRows > 0
+                ? RealisticEmployeeDatasetGenerator.GenerateFullSystemDataset(boundedRows)
+                : new FullSystemSeedDataset([], [], [], [], [], [], [], [], [], []);
+            var fullBytes = BuildFullSystemStyledWorkbook(fullDataset, lookupDepartments, lookupBranches, lookupJobTitles);
+            var fullName = boundedRows > 0
+                ? $"payrollpro-full-seed-{boundedRows}.xlsx"
+                : "payrollpro-import-template.xlsx";
+            return (fullName, ExcelContentType, fullBytes);
+        }
+
+        var singleDataset = boundedRows > 0
+            ? RealisticEmployeeDatasetGenerator.Generate(boundedRows)
+            : [];
 
         var bytes = BuildSingleEmployeesStyledWorkbook(
             singleDataset,
-            branches.Select(b => b.Name).ToList(),
-            departments.Select(d => d.Name).ToList(),
-            jobTitles.Select(j => j.Title).ToList());
+            lookupBranches,
+            lookupDepartments,
+            lookupJobTitles);
 
-        var xlsxFileName = boundedRows > 1
+        var xlsxFileName = boundedRows > 0
             ? $"employees-sample-{boundedRows}.xlsx"
             : "employees-import-template.xlsx";
         return (xlsxFileName, ExcelContentType, bytes);
@@ -1161,18 +1198,28 @@ public sealed partial class ImportService : IImportService
         }
     }
 
-    public async Task<IReadOnlyList<ImportBatchDto>> GetHistoryAsync(CancellationToken cancellationToken = default)
+    public async Task<PagedResult<ImportBatchDto>> GetHistoryAsync(
+        int pageNumber = 1,
+        int pageSize = 20,
+        CancellationToken cancellationToken = default)
     {
         if (!_currentUser.IsPayrollOperator)
         {
             throw new ForbiddenException("Only HR or PayrollClerk users can view import history.");
         }
 
-        var items = await _importRepository.GetAllAsync(cancellationToken);
-        return items.Select(MapToDto).ToList();
+        var paged = await _importRepository.GetPagedAsync(pageNumber, pageSize, cancellationToken);
+        return new PagedResult<ImportBatchDto>(
+            paged.Items.Select(MapToDto).ToList(),
+            paged.PageNumber,
+            paged.PageSize,
+            paged.TotalCount);
     }
 
-    public async Task<(string FileName, byte[] Content)> DownloadReportAsync(Guid id, CancellationToken cancellationToken = default)
+    public async Task<(string FileName, string ContentType, byte[] Content)> DownloadReportAsync(
+        Guid id,
+        string format = "xlsx",
+        CancellationToken cancellationToken = default)
     {
         if (!_currentUser.IsPayrollOperator)
         {
@@ -1182,7 +1229,13 @@ public sealed partial class ImportService : IImportService
         var batch = await _importRepository.GetByIdAsync(id, cancellationToken)
             ?? throw new NotFoundException($"Import batch '{id}' was not found.", "import_batch_not_found");
 
-        return ($"import-report-{batch.Id:N}.csv", Encoding.UTF8.GetBytes(batch.ResultReportCsv));
+        if (string.Equals(format, "csv", StringComparison.OrdinalIgnoreCase))
+        {
+            return ($"import-report-{batch.Id:N}.csv", CsvContentType, Encoding.UTF8.GetBytes(batch.ResultReportCsv));
+        }
+
+        var xlsxBytes = BuildStyledImportReportWorkbook(batch);
+        return ($"import-report-{batch.Id:N}.xlsx", ExcelContentType, xlsxBytes);
     }
 
     private static byte[] BuildSingleEmployeesStyledWorkbook(
@@ -1207,7 +1260,11 @@ public sealed partial class ImportService : IImportService
         return ms.ToArray();
     }
 
-    private static byte[] BuildFullSystemStyledWorkbook(FullSystemSeedDataset data)
+    private static byte[] BuildFullSystemStyledWorkbook(
+        FullSystemSeedDataset data,
+        IReadOnlyList<string>? overrideDepartments = null,
+        IReadOnlyList<string>? overrideBranches = null,
+        IReadOnlyList<string>? overrideJobTitles = null)
     {
         using var workbook = new XLWorkbook();
 
@@ -1224,9 +1281,15 @@ public sealed partial class ImportService : IImportService
         var adjWs = workbook.Worksheets.Add("PayrollAdjustments");
         var lookups = workbook.Worksheets.Add("Lookups");
 
-        var deptNames = data.Departments.Select(d => d.Name).ToList();
-        var branchNames = data.Branches.Select(b => b.Name).ToList();
-        var titleNames = data.JobTitles.Select(t => t.Title).ToList();
+        var deptNames = data.Departments.Count > 0
+            ? data.Departments.Select(d => d.Name).ToList()
+            : (overrideDepartments is { Count: > 0 } ? overrideDepartments.ToList() : ["Engineering", "Product", "Finance", "Design", "Human Resources", "Operations"]);
+        var branchNames = data.Branches.Count > 0
+            ? data.Branches.Select(b => b.Name).ToList()
+            : (overrideBranches is { Count: > 0 } ? overrideBranches.ToList() : ["Headquarters", "Cairo Hub", "London Tech Office"]);
+        var titleNames = data.JobTitles.Count > 0
+            ? data.JobTitles.Select(t => t.Title).ToList()
+            : (overrideJobTitles is { Count: > 0 } ? overrideJobTitles.ToList() : ["Backend Software Engineer", "Product Manager", "Financial Controller"]);
         PopulateLookupsSheet(lookups, deptNames, branchNames, titleNames);
 
         WriteStyledBannerAndHeaders(
@@ -1380,20 +1443,139 @@ public sealed partial class ImportService : IImportService
         IReadOnlyList<string> branches,
         IReadOnlyList<string> jobTitles)
     {
-        lookups.Cell(1, 1).Value = "Status";
-        lookups.Cell(2, 1).Value = "Active";
-        lookups.Cell(3, 1).Value = "Inactive";
+        var maxCount = Math.Max(2, Math.Max(departments.Count, Math.Max(branches.Count, jobTitles.Count)));
+        var statusValues = new[] { "Active", "Inactive" };
 
-        lookups.Cell(1, 2).Value = "Departments";
-        for (var i = 0; i < departments.Count; i++) lookups.Cell(i + 2, 2).Value = departments[i];
+        WriteStyledBannerAndHeaders(
+            lookups,
+            LookupColumns,
+            "Reference lookup values powering dropdown validations across workbook sheets.",
+            maxCount,
+            (ws, rowIdx, i) =>
+            {
+                if (i < statusValues.Length) ws.Cell(rowIdx, 1).Value = statusValues[i];
+                if (i < departments.Count) ws.Cell(rowIdx, 2).Value = departments[i];
+                if (i < branches.Count) ws.Cell(rowIdx, 3).Value = branches[i];
+                if (i < jobTitles.Count) ws.Cell(rowIdx, 4).Value = jobTitles[i];
+            },
+            Enumerable.Range(0, maxCount).ToList());
+    }
 
-        lookups.Cell(1, 3).Value = "Branches";
-        for (var i = 0; i < branches.Count; i++) lookups.Cell(i + 2, 3).Value = branches[i];
+    private sealed record ReportEntry(string Sheet, string RowNumber, string Key, string Result, string Details);
 
-        lookups.Cell(1, 4).Value = "JobTitles";
-        for (var i = 0; i < jobTitles.Count; i++) lookups.Cell(i + 2, 4).Value = jobTitles[i];
+    private static byte[] BuildStyledImportReportWorkbook(ImportBatch batch)
+    {
+        var entries = ParseReportCsv(batch.ResultReportCsv);
+        using var workbook = new XLWorkbook();
 
-        lookups.Columns().AdjustToContents();
+        var grouped = entries
+            .GroupBy(e => string.IsNullOrWhiteSpace(e.Sheet) ? "General" : e.Sheet, StringComparer.OrdinalIgnoreCase)
+            .Select(g => new
+            {
+                Sheet = g.Key,
+                Rows = g.ToList(),
+                Total = g.Count(),
+                Succeeded = g.Count(r => string.Equals(r.Result, "Succeeded", StringComparison.OrdinalIgnoreCase)),
+                Failed = g.Count(r => !string.Equals(r.Result, "Succeeded", StringComparison.OrdinalIgnoreCase))
+            })
+            .ToList();
+
+        var summaryRows = grouped
+            .Select(g => (g.Sheet, g.Total, g.Succeeded, g.Failed))
+            .ToList();
+        if (summaryRows.Count > 1)
+        {
+            summaryRows.Add(("TOTAL", entries.Count, summaryRows.Sum(s => s.Succeeded), summaryRows.Sum(s => s.Failed)));
+        }
+
+        var summaryWs = workbook.Worksheets.Add("Summary");
+        WriteStyledBannerAndHeaders(
+            summaryWs,
+            ReportSummaryColumns,
+            $"Import report for '{batch.FileName}' (Status: {batch.Status}, Uploaded by: {batch.UploadedByEmail}, Succeeded: {batch.SucceededRows}, Failed: {batch.FailedRows}).",
+            summaryRows.Count,
+            (ws, rowIdx, item) =>
+            {
+                ws.Cell(rowIdx, 1).Value = item.Sheet;
+                ws.Cell(rowIdx, 2).Value = item.Total;
+                ws.Cell(rowIdx, 3).Value = item.Succeeded;
+                ws.Cell(rowIdx, 4).Value = item.Failed;
+
+                ws.Cell(rowIdx, 3).Style.Font.FontColor = XLColor.FromHtml("#166534");
+                ws.Cell(rowIdx, 3).Style.Fill.BackgroundColor = XLColor.FromHtml("#DCFCE7");
+                if (item.Failed > 0)
+                {
+                    ws.Cell(rowIdx, 4).Style.Font.FontColor = XLColor.FromHtml("#991B1B");
+                    ws.Cell(rowIdx, 4).Style.Fill.BackgroundColor = XLColor.FromHtml("#FEE2E2");
+                }
+
+                if (item.Sheet == "TOTAL")
+                {
+                    ws.Range(rowIdx, 1, rowIdx, 4).Style.Font.SetBold();
+                }
+            },
+            summaryRows);
+
+        foreach (var group in grouped)
+        {
+            var safeTabName = group.Sheet.Length <= 31 ? group.Sheet : group.Sheet[..31];
+            if (workbook.Worksheets.Any(w => string.Equals(w.Name, safeTabName, StringComparison.OrdinalIgnoreCase)))
+            {
+                safeTabName = $"{safeTabName[..Math.Min(safeTabName.Length, 27)]}_{workbook.Worksheets.Count}";
+            }
+
+            var tab = workbook.Worksheets.Add(safeTabName);
+            WriteStyledBannerAndHeaders(
+                tab,
+                ReportRowColumns,
+                $"Import results for {group.Sheet}: {group.Succeeded} succeeded, {group.Failed} failed/skipped.",
+                group.Rows.Count,
+                (ws, rowIdx, row) =>
+                {
+                    if (int.TryParse(row.RowNumber, NumberStyles.Integer, CultureInfo.InvariantCulture, out var num))
+                        ws.Cell(rowIdx, 1).Value = num;
+                    else
+                        ws.Cell(rowIdx, 1).Value = row.RowNumber;
+
+                    ws.Cell(rowIdx, 2).Value = row.Key;
+                    ws.Cell(rowIdx, 3).Value = row.Result;
+                    ws.Cell(rowIdx, 4).Value = row.Details;
+                    ws.Cell(rowIdx, 4).Style.Alignment.WrapText = true;
+
+                    var isOk = string.Equals(row.Result, "Succeeded", StringComparison.OrdinalIgnoreCase);
+                    ws.Cell(rowIdx, 3).Style.Font.SetBold();
+                    ws.Cell(rowIdx, 3).Style.Font.FontColor = XLColor.FromHtml(isOk ? "#166534" : "#991B1B");
+                    ws.Cell(rowIdx, 3).Style.Fill.BackgroundColor = XLColor.FromHtml(isOk ? "#DCFCE7" : "#FEE2E2");
+                },
+                group.Rows);
+        }
+
+        using var ms = new MemoryStream();
+        workbook.SaveAs(ms);
+        return ms.ToArray();
+    }
+
+    private static List<ReportEntry> ParseReportCsv(string csv)
+    {
+        var lines = (csv ?? string.Empty)
+            .Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries)
+            .Skip(1)
+            .ToList();
+
+        var list = new List<ReportEntry>(lines.Count);
+        foreach (var line in lines)
+        {
+            var cols = ParseCsvLine(line);
+            if (cols.Count == 0) continue;
+            list.Add(new ReportEntry(
+                cols.Count > 0 ? cols[0] : "Employees",
+                cols.Count > 1 ? cols[1] : string.Empty,
+                cols.Count > 2 ? cols[2] : string.Empty,
+                cols.Count > 3 ? cols[3] : string.Empty,
+                cols.Count > 4 ? cols[4] : string.Empty));
+        }
+
+        return list;
     }
 
     private static void WriteStyledBannerAndHeaders<T>(
@@ -1496,7 +1678,7 @@ public sealed partial class ImportService : IImportService
         var maxValidatedRow = Math.Max(200, startRow + sampleRows.Count + 50);
 
         var deptValidation = ws.Range(startRow, 4, maxValidatedRow, 4).CreateDataValidation();
-        deptValidation.List(lookups.Range(2, 2, deptCount + 1, 2), true);
+        deptValidation.List(lookups.Range(startRow, 2, deptCount + 3, 2), true);
         deptValidation.IgnoreBlanks = false;
 
         var hireDateValidation = ws.Range(startRow, 5, maxValidatedRow, 5).CreateDataValidation();
@@ -1510,11 +1692,11 @@ public sealed partial class ImportService : IImportService
         salaryValidation.ErrorMessage = "BaseMonthlySalary must be a positive number greater than 0.";
 
         var statusValidation = ws.Range(startRow, 7, maxValidatedRow, 7).CreateDataValidation();
-        statusValidation.List(lookups.Range(2, 1, 3, 1), true);
+        statusValidation.List(lookups.Range(startRow, 1, startRow + 1, 1), true);
         statusValidation.IgnoreBlanks = false;
 
         var branchValidation = ws.Range(startRow, 8, maxValidatedRow, 8).CreateDataValidation();
-        branchValidation.List(lookups.Range(2, 3, branchCount + 1, 3), true);
+        branchValidation.List(lookups.Range(startRow, 3, branchCount + 3, 3), true);
         branchValidation.IgnoreBlanks = true;
     }
 

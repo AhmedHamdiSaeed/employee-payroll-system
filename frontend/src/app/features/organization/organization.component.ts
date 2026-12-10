@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { EnterpriseApiService } from '../../core/services/enterprise-api.service';
@@ -6,11 +6,12 @@ import { PageHelpTopic, TourStep } from '../../core/services/guided-tour.service
 import { I18nService } from '../../core/services/i18n.service';
 import { ToastService } from '../../core/services/toast.service';
 import { PageGuideBannerComponent } from '../../shared/components/page-guide-banner.component';
+import { PaginationBarComponent } from '../../shared/components/pagination-bar.component';
 
 @Component({
   selector: 'app-organization',
   standalone: true,
-  imports: [ReactiveFormsModule, PageGuideBannerComponent],
+  imports: [ReactiveFormsModule, PageGuideBannerComponent, PaginationBarComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <main class="page-container">
@@ -46,6 +47,16 @@ import { PageGuideBannerComponent } from '../../shared/components/page-guide-ban
               </li>
             }
           </ul>
+          <app-pagination-bar
+            [pageNumber]="branchesPage()"
+            [pageSize]="branchesSize()"
+            [totalCount]="branchesRes.value()?.totalCount ?? 0"
+            [totalPages]="branchesRes.value()?.totalPages ?? 0"
+            [hasPreviousPage]="branchesRes.value()?.hasPreviousPage ?? false"
+            [hasNextPage]="branchesRes.value()?.hasNextPage ?? false"
+            [itemCount]="branches().length"
+            [showPageSize]="false"
+            (pageChange)="branchesPage.set($event)" />
         </section>
 
         <section class="card panel">
@@ -64,6 +75,16 @@ import { PageGuideBannerComponent } from '../../shared/components/page-guide-ban
               </li>
             }
           </ul>
+          <app-pagination-bar
+            [pageNumber]="deptsPage()"
+            [pageSize]="deptsSize()"
+            [totalCount]="deptsRes.value()?.totalCount ?? 0"
+            [totalPages]="deptsRes.value()?.totalPages ?? 0"
+            [hasPreviousPage]="deptsRes.value()?.hasPreviousPage ?? false"
+            [hasNextPage]="deptsRes.value()?.hasNextPage ?? false"
+            [itemCount]="departments().length"
+            [showPageSize]="false"
+            (pageChange)="deptsPage.set($event)" />
         </section>
 
         <section class="card panel">
@@ -81,6 +102,16 @@ import { PageGuideBannerComponent } from '../../shared/components/page-guide-ban
               </li>
             }
           </ul>
+          <app-pagination-bar
+            [pageNumber]="jobsPage()"
+            [pageSize]="jobsSize()"
+            [totalCount]="jobsRes.value()?.totalCount ?? 0"
+            [totalPages]="jobsRes.value()?.totalPages ?? 0"
+            [hasPreviousPage]="jobsRes.value()?.hasPreviousPage ?? false"
+            [hasNextPage]="jobsRes.value()?.hasNextPage ?? false"
+            [itemCount]="jobs().length"
+            [showPageSize]="false"
+            (pageChange)="jobsPage.set($event)" />
         </section>
       </div>
 
@@ -94,6 +125,17 @@ import { PageGuideBannerComponent } from '../../shared/components/page-guide-ban
             </article>
           }
         </div>
+        <app-pagination-bar
+          [pageNumber]="chartPage()"
+          [pageSize]="chartSize()"
+          [totalCount]="chartRes.value()?.totalCount ?? 0"
+          [totalPages]="chartRes.value()?.totalPages ?? 0"
+          [hasPreviousPage]="chartRes.value()?.hasPreviousPage ?? false"
+          [hasNextPage]="chartRes.value()?.hasNextPage ?? false"
+          [itemCount]="orgChart().length"
+          [pageSizeOptions]="[8, 12, 24, 48]"
+          (pageChange)="chartPage.set($event)"
+          (pageSizeChange)="chartSize.set($event); chartPage.set(1)" />
       </section>
     </main>
   `,
@@ -119,15 +161,36 @@ export class OrganizationComponent {
   private readonly toast = inject(ToastService);
   readonly i18n = inject(I18nService);
 
-  readonly branchesRes = rxResource({ loader: () => this.api.getBranches() });
-  readonly deptsRes = rxResource({ loader: () => this.api.getOrgDepartments() });
-  readonly jobsRes = rxResource({ loader: () => this.api.getJobTitles() });
-  readonly chartRes = rxResource({ loader: () => this.api.getOrgChart() });
+  readonly branchesPage = signal(1);
+  readonly branchesSize = signal(8);
+  readonly deptsPage = signal(1);
+  readonly deptsSize = signal(8);
+  readonly jobsPage = signal(1);
+  readonly jobsSize = signal(8);
+  readonly chartPage = signal(1);
+  readonly chartSize = signal(12);
 
-  readonly branches = computed(() => this.branchesRes.value() ?? []);
-  readonly departments = computed(() => this.deptsRes.value() ?? []);
-  readonly jobs = computed(() => this.jobsRes.value() ?? []);
-  readonly orgChart = computed(() => this.chartRes.value() ?? []);
+  readonly branchesRes = rxResource({
+    request: () => ({ p: this.branchesPage(), s: this.branchesSize() }),
+    loader: ({ request }) => this.api.getBranches(request.p, request.s)
+  });
+  readonly deptsRes = rxResource({
+    request: () => ({ p: this.deptsPage(), s: this.deptsSize() }),
+    loader: ({ request }) => this.api.getOrgDepartments(request.p, request.s)
+  });
+  readonly jobsRes = rxResource({
+    request: () => ({ p: this.jobsPage(), s: this.jobsSize() }),
+    loader: ({ request }) => this.api.getJobTitles(request.p, request.s)
+  });
+  readonly chartRes = rxResource({
+    request: () => ({ p: this.chartPage(), s: this.chartSize() }),
+    loader: ({ request }) => this.api.getOrgChart(request.p, request.s)
+  });
+
+  readonly branches = computed(() => this.branchesRes.value()?.items ?? []);
+  readonly departments = computed(() => this.deptsRes.value()?.items ?? []);
+  readonly jobs = computed(() => this.jobsRes.value()?.items ?? []);
+  readonly orgChart = computed(() => this.chartRes.value()?.items ?? []);
 
   readonly branchForm = new FormGroup({
     code: new FormControl('', { nonNullable: true, validators: [Validators.required] }),

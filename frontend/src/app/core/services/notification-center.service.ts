@@ -104,10 +104,10 @@ export class NotificationCenterService {
   refreshFromServer(): void {
     if (!this.auth.isAuthenticated()) return;
 
-    this.api.getNotifications().subscribe({
-      next: (logs) => {
+    this.api.getNotifications(1, 20).subscribe({
+      next: (paged) => {
         this.historyItems.set(
-          logs.map((log) => ({
+          paged.items.map((log) => ({
             id: log.id,
             title: log.subject,
             message: log.bodyPreview,

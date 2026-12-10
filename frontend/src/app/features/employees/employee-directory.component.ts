@@ -6,10 +6,26 @@ import {
   inject,
   signal
 } from '@angular/core';
-import { rxResource } from '@angular/core/rxjs-interop';
+import { rxResource, takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
-import { finalize } from 'rxjs';
-import { Employee, EmployeeStatus } from '../../core/models/employee.models';
+import {
+  BehaviorSubject,
+  Subject,
+  catchError,
+  combineLatest,
+  debounceTime,
+  distinctUntilChanged,
+  finalize,
+  map,
+  of,
+  switchMap,
+  tap
+} from 'rxjs';
+import { Employee, EmployeeQuery, EmployeeStatus, PagedResult } from '../../core/models/employee.models';
+
+export function normalizeSearchQuery(raw: string): string {
+  return raw.trim().replace(/\s+/g, ' ');
+}
 import { EmployeeApiService } from '../../core/services/employee-api.service';
 import { PageHelpTopic, TourStep } from '../../core/services/guided-tour.service';
 import { I18nService } from '../../core/services/i18n.service';
@@ -40,7 +56,8 @@ export class EmployeeDirectoryComponent {
   private readonly toast = inject(ToastService);
   readonly i18n = inject(I18nService);
 
-  private searchDebounceTimer: ReturnType<typeof setTimeout> | null = null;
+  private readonly searchInput$ = new Subject<string>();
+  private readonly reload$ = new BehaviorSubject<number>(0);
 
   readonly searchInput = signal('');
   readonly searchTerm = signal('');
@@ -48,6 +65,9 @@ export class EmployeeDirectoryComponent {
   readonly status = signal<EmployeeStatus | ''>('');
   readonly pageNumber = signal(1);
   readonly pageSize = signal(8);
+  readonly pagedData = signal<PagedResult<Employee> | undefined>(undefined);
+  readonly loading = signal(true);
+  readonly loadError = signal<unknown>(null);
 
   readonly modalOpen = signal(false);
   readonly editingEmployee = signal<Employee | null>(null);
@@ -106,32 +126,89 @@ export class EmployeeDirectoryComponent {
     loader: () => this.employeeApi.getDepartments()
   });
 
-  readonly employeesResource = rxResource({
-    request: () => ({
-      pageNumber: this.pageNumber(),
-      pageSize: this.pageSize(),
-      searchTerm: this.searchTerm(),
-      department: this.department(),
-      status: this.status()
-    }),
-    loader: ({ request }) => this.employeeApi.getEmployees(request)
-  });
+  readonly employeesResource = {
+    isLoading: () => this.loading(),
+    error: () => this.loadError(),
+    reload: () => this.reload$.next(this.reload$.value + 1)
+  };
 
   readonly departments = computed(() => this.departmentsResource.value() ?? []);
-  readonly pagedData = computed(() => this.employeesResource.value());
   readonly employees = computed(() => this.pagedData()?.items ?? []);
   readonly totalCount = computed(() => this.pagedData()?.totalCount ?? 0);
   readonly totalPages = computed(() => this.pagedData()?.totalPages ?? 0);
 
+  constructor() {
+    // 1. Debounce (350ms), normalize spaces, and deduplicate consecutive queries
+    this.searchInput$
+      .pipe(
+        debounceTime(350),
+        map((raw) => normalizeSearchQuery(raw)),
+        distinctUntilChanged(),
+        takeUntilDestroyed()
+      )
+      .subscribe((normalized) => {
+        if (normalized !== this.searchTerm()) {
+          this.pageNumber.set(1);
+          this.searchTerm.set(normalized);
+        }
+      });
+
+    // 2. React to query/filter/pagination changes with switchMap so stale in-flight HTTP requests abort cleanly
+    combineLatest([
+      toObservable(this.searchTerm),
+      toObservable(this.department),
+      toObservable(this.status),
+      toObservable(this.pageNumber),
+      toObservable(this.pageSize),
+      this.reload$
+    ])
+      .pipe(
+        map(
+          ([searchTerm, department, status, pageNumber, pageSize, reload]): { query: EmployeeQuery; reload: number } => ({
+            query: {
+              pageNumber,
+              pageSize,
+              searchTerm: normalizeSearchQuery(searchTerm),
+              department,
+              status
+            },
+            reload
+          })
+        ),
+        distinctUntilChanged(
+          (a, b) =>
+            a.reload === b.reload &&
+            a.query.pageNumber === b.query.pageNumber &&
+            a.query.pageSize === b.query.pageSize &&
+            a.query.searchTerm === b.query.searchTerm &&
+            a.query.department === b.query.department &&
+            a.query.status === b.query.status
+        ),
+        tap(() => {
+          this.loading.set(true);
+          this.loadError.set(null);
+        }),
+        switchMap(({ query }) =>
+          this.employeeApi.getEmployees(query).pipe(
+            catchError((err) => {
+              this.loadError.set(err);
+              return of(undefined);
+            })
+          )
+        ),
+        takeUntilDestroyed()
+      )
+      .subscribe((result) => {
+        this.loading.set(false);
+        if (result !== undefined) {
+          this.pagedData.set(result);
+        }
+      });
+  }
+
   onSearchInput(value: string): void {
     this.searchInput.set(value);
-    if (this.searchDebounceTimer) {
-      clearTimeout(this.searchDebounceTimer);
-    }
-    this.searchDebounceTimer = setTimeout(() => {
-      this.pageNumber.set(1);
-      this.searchTerm.set(value.trim());
-    }, 280);
+    this.searchInput$.next(value);
   }
 
   onDepartmentChange(value: string): void {

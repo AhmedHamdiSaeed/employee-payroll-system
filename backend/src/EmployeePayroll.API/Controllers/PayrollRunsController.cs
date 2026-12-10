@@ -1,5 +1,6 @@
 using EmployeePayroll.Application.DTOs.Enterprise;
 using EmployeePayroll.Application.Interfaces;
+using EmployeePayroll.Domain.Common;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
@@ -18,11 +19,27 @@ public sealed class PayrollRunsController : ControllerBase
     }
 
     [HttpGet]
-    [ProducesResponseType(typeof(IReadOnlyList<PayrollRunSummaryDto>), StatusCodes.Status200OK)]
-    public async Task<ActionResult<IReadOnlyList<PayrollRunSummaryDto>>> GetRuns(CancellationToken cancellationToken)
+    [ProducesResponseType(typeof(PagedResult<PayrollRunSummaryDto>), StatusCodes.Status200OK)]
+    public async Task<ActionResult<PagedResult<PayrollRunSummaryDto>>> GetRuns(
+        [FromQuery] int pageNumber = 1,
+        [FromQuery] int pageSize = 20,
+        CancellationToken cancellationToken = default)
     {
-        var runs = await _payrollRunService.GetAllAsync(cancellationToken);
+        var runs = await _payrollRunService.GetPagedAsync(pageNumber, pageSize, cancellationToken);
         return Ok(runs);
+    }
+
+    [HttpGet("{id:guid}/snapshots")]
+    [ProducesResponseType(typeof(PagedResult<PayslipSnapshotSummaryDto>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    public async Task<ActionResult<PagedResult<PayslipSnapshotSummaryDto>>> GetRunSnapshots(
+        Guid id,
+        [FromQuery] int pageNumber = 1,
+        [FromQuery] int pageSize = 20,
+        CancellationToken cancellationToken = default)
+    {
+        var snapshots = await _payrollRunService.GetSnapshotsPagedAsync(id, pageNumber, pageSize, cancellationToken);
+        return Ok(snapshots);
     }
 
     [HttpGet("{id:guid}")]

@@ -1,6 +1,7 @@
 using System.Text;
 using EmployeePayroll.Application.DTOs.Enterprise;
 using EmployeePayroll.Application.Interfaces;
+using EmployeePayroll.Domain.Common;
 using EmployeePayroll.Domain.Enums;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -14,9 +15,9 @@ public sealed class ImportsController(IImportService importService) : Controller
 {
     [HttpGet("template")]
     public async Task<IActionResult> DownloadTemplate(
-        [FromQuery] int sampleRows = 1,
+        [FromQuery] int sampleRows = 0,
         [FromQuery] string format = "xlsx",
-        [FromQuery] bool multiSheet = false,
+        [FromQuery] bool multiSheet = true,
         CancellationToken cancellationToken = default)
     {
         var (fileName, contentType, content) = await importService.GetEmployeesTemplateAsync(
@@ -28,8 +29,11 @@ public sealed class ImportsController(IImportService importService) : Controller
     }
 
     [HttpGet]
-    public async Task<ActionResult<IReadOnlyList<ImportBatchDto>>> GetHistory(CancellationToken cancellationToken) =>
-        Ok(await importService.GetHistoryAsync(cancellationToken));
+    public async Task<ActionResult<PagedResult<ImportBatchDto>>> GetHistory(
+        [FromQuery] int pageNumber = 1,
+        [FromQuery] int pageSize = 20,
+        CancellationToken cancellationToken = default) =>
+        Ok(await importService.GetHistoryAsync(pageNumber, pageSize, cancellationToken));
 
     [HttpPost("employees")]
     [RequestSizeLimit(25 * 1024 * 1024)]
@@ -42,10 +46,13 @@ public sealed class ImportsController(IImportService importService) : Controller
     }
 
     [HttpGet("{id:guid}/report")]
-    public async Task<IActionResult> DownloadReport(Guid id, CancellationToken cancellationToken)
+    public async Task<IActionResult> DownloadReport(
+        Guid id,
+        [FromQuery] string format = "xlsx",
+        CancellationToken cancellationToken = default)
     {
-        var (fileName, content) = await importService.DownloadReportAsync(id, cancellationToken);
-        return File(content, "text/csv", fileName);
+        var (fileName, contentType, content) = await importService.DownloadReportAsync(id, format, cancellationToken);
+        return File(content, contentType, fileName);
     }
 }
 
@@ -55,8 +62,11 @@ public sealed class ImportsController(IImportService importService) : Controller
 public sealed class HolidaysController(ILeaveAndHolidayService leaveService) : ControllerBase
 {
     [HttpGet]
-    public async Task<ActionResult<IReadOnlyList<PublicHolidayDto>>> GetHolidays(CancellationToken cancellationToken) =>
-        Ok(await leaveService.GetHolidaysAsync(cancellationToken));
+    public async Task<ActionResult<PagedResult<PublicHolidayDto>>> GetHolidays(
+        [FromQuery] int pageNumber = 1,
+        [FromQuery] int pageSize = 20,
+        CancellationToken cancellationToken = default) =>
+        Ok(await leaveService.GetHolidaysAsync(pageNumber, pageSize, cancellationToken));
 
     [HttpPost]
     [Authorize(Roles = "HR")]
@@ -80,11 +90,13 @@ public sealed class HolidaysController(ILeaveAndHolidayService leaveService) : C
 public sealed class LeavesController(ILeaveAndHolidayService leaveService) : ControllerBase
 {
     [HttpGet]
-    public async Task<ActionResult<IReadOnlyList<LeaveRequestDto>>> GetLeaves(
+    public async Task<ActionResult<PagedResult<LeaveRequestDto>>> GetLeaves(
         [FromQuery] Guid? employeeId,
         [FromQuery] LeaveStatus? status,
-        CancellationToken cancellationToken) =>
-        Ok(await leaveService.GetLeaveRequestsAsync(employeeId, status, cancellationToken));
+        [FromQuery] int pageNumber = 1,
+        [FromQuery] int pageSize = 20,
+        CancellationToken cancellationToken = default) =>
+        Ok(await leaveService.GetLeaveRequestsAsync(employeeId, status, pageNumber, pageSize, cancellationToken));
 
     [HttpPost]
     public async Task<ActionResult<LeaveRequestDto>> SubmitLeave(
@@ -109,8 +121,11 @@ public sealed class LeavesController(ILeaveAndHolidayService leaveService) : Con
 public sealed class OrganizationController(IOrganizationService orgService) : ControllerBase
 {
     [HttpGet("branches")]
-    public async Task<ActionResult<IReadOnlyList<BranchDto>>> GetBranches(CancellationToken cancellationToken) =>
-        Ok(await orgService.GetBranchesAsync(cancellationToken));
+    public async Task<ActionResult<PagedResult<BranchDto>>> GetBranches(
+        [FromQuery] int pageNumber = 1,
+        [FromQuery] int pageSize = 20,
+        CancellationToken cancellationToken = default) =>
+        Ok(await orgService.GetBranchesAsync(pageNumber, pageSize, cancellationToken));
 
     [HttpPost("branches")]
     [Authorize(Roles = "HR")]
@@ -126,8 +141,11 @@ public sealed class OrganizationController(IOrganizationService orgService) : Co
     }
 
     [HttpGet("departments")]
-    public async Task<ActionResult<IReadOnlyList<DepartmentEntityDto>>> GetDepartments(CancellationToken cancellationToken) =>
-        Ok(await orgService.GetDepartmentsAsync(cancellationToken));
+    public async Task<ActionResult<PagedResult<DepartmentEntityDto>>> GetDepartments(
+        [FromQuery] int pageNumber = 1,
+        [FromQuery] int pageSize = 20,
+        CancellationToken cancellationToken = default) =>
+        Ok(await orgService.GetDepartmentsAsync(pageNumber, pageSize, cancellationToken));
 
     [HttpPost("departments")]
     [Authorize(Roles = "HR")]
@@ -143,8 +161,11 @@ public sealed class OrganizationController(IOrganizationService orgService) : Co
     }
 
     [HttpGet("job-titles")]
-    public async Task<ActionResult<IReadOnlyList<JobTitleEntityDto>>> GetJobTitles(CancellationToken cancellationToken) =>
-        Ok(await orgService.GetJobTitlesAsync(cancellationToken));
+    public async Task<ActionResult<PagedResult<JobTitleEntityDto>>> GetJobTitles(
+        [FromQuery] int pageNumber = 1,
+        [FromQuery] int pageSize = 20,
+        CancellationToken cancellationToken = default) =>
+        Ok(await orgService.GetJobTitlesAsync(pageNumber, pageSize, cancellationToken));
 
     [HttpPost("job-titles")]
     [Authorize(Roles = "HR")]
@@ -160,8 +181,11 @@ public sealed class OrganizationController(IOrganizationService orgService) : Co
     }
 
     [HttpGet("chart")]
-    public async Task<ActionResult<IReadOnlyList<OrgChartNodeDto>>> GetOrgChart(CancellationToken cancellationToken) =>
-        Ok(await orgService.GetOrgChartAsync(cancellationToken));
+    public async Task<ActionResult<PagedResult<OrgChartNodeDto>>> GetOrgChart(
+        [FromQuery] int pageNumber = 1,
+        [FromQuery] int pageSize = 20,
+        CancellationToken cancellationToken = default) =>
+        Ok(await orgService.GetOrgChartAsync(pageNumber, pageSize, cancellationToken));
 }
 
 [ApiController]
@@ -170,10 +194,12 @@ public sealed class OrganizationController(IOrganizationService orgService) : Co
 public sealed class LoansController(ILoanService loanService) : ControllerBase
 {
     [HttpGet]
-    public async Task<ActionResult<IReadOnlyList<EmployeeLoanDto>>> GetLoans(
+    public async Task<ActionResult<PagedResult<EmployeeLoanDto>>> GetLoans(
         [FromQuery] Guid? employeeId,
-        CancellationToken cancellationToken) =>
-        Ok(await loanService.GetLoansAsync(employeeId, cancellationToken));
+        [FromQuery] int pageNumber = 1,
+        [FromQuery] int pageSize = 20,
+        CancellationToken cancellationToken = default) =>
+        Ok(await loanService.GetLoansAsync(employeeId, pageNumber, pageSize, cancellationToken));
 
     [HttpPost]
     [Authorize(Roles = "HR,PayrollClerk")]
@@ -194,8 +220,11 @@ public sealed class LoansController(ILoanService loanService) : ControllerBase
 public sealed class NotificationsController(INotificationService notificationService) : ControllerBase
 {
     [HttpGet]
-    public async Task<ActionResult<IReadOnlyList<NotificationLogDto>>> GetRecent(CancellationToken cancellationToken) =>
-        Ok(await notificationService.GetRecentAsync(cancellationToken));
+    public async Task<ActionResult<PagedResult<NotificationLogDto>>> GetRecent(
+        [FromQuery] int pageNumber = 1,
+        [FromQuery] int pageSize = 20,
+        CancellationToken cancellationToken = default) =>
+        Ok(await notificationService.GetRecentAsync(pageNumber, pageSize, cancellationToken));
 }
 
 [ApiController]
@@ -203,8 +232,12 @@ public sealed class NotificationsController(INotificationService notificationSer
 public sealed class DocumentsAndAssetsController(IDocumentAndAssetService service) : ControllerBase
 {
     [HttpGet("api/employees/{employeeId:guid}/documents")]
-    public async Task<ActionResult<IReadOnlyList<EmployeeDocumentDto>>> GetDocuments(Guid employeeId, CancellationToken cancellationToken) =>
-        Ok(await service.GetDocumentsAsync(employeeId, cancellationToken));
+    public async Task<ActionResult<PagedResult<EmployeeDocumentDto>>> GetDocuments(
+        Guid employeeId,
+        [FromQuery] int pageNumber = 1,
+        [FromQuery] int pageSize = 20,
+        CancellationToken cancellationToken = default) =>
+        Ok(await service.GetDocumentsAsync(employeeId, pageNumber, pageSize, cancellationToken));
 
     [HttpPost("api/documents")]
     [Authorize(Roles = "HR")]
@@ -220,8 +253,11 @@ public sealed class DocumentsAndAssetsController(IDocumentAndAssetService servic
     }
 
     [HttpGet("api/assets")]
-    public async Task<ActionResult<IReadOnlyList<CompanyAssetDto>>> GetAssets(CancellationToken cancellationToken) =>
-        Ok(await service.GetAssetsAsync(cancellationToken));
+    public async Task<ActionResult<PagedResult<CompanyAssetDto>>> GetAssets(
+        [FromQuery] int pageNumber = 1,
+        [FromQuery] int pageSize = 20,
+        CancellationToken cancellationToken = default) =>
+        Ok(await service.GetAssetsAsync(pageNumber, pageSize, cancellationToken));
 
     [HttpPost("api/assets")]
     [Authorize(Roles = "HR")]

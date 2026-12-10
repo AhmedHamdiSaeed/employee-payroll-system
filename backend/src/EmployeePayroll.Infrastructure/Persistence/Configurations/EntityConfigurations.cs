@@ -67,6 +67,13 @@ public sealed class EmployeeConfiguration : IEntityTypeConfiguration<Employee>
         builder.Property(e => e.Iban).HasMaxLength(64);
         builder.Property(e => e.BankAccountNumber).HasMaxLength(64);
 
+        builder.Property(e => e.NormalizedSearchKey)
+            .IsRequired()
+            .HasMaxLength(600)
+            .HasDefaultValue(string.Empty);
+
+        builder.HasIndex(e => e.NormalizedSearchKey);
+
         builder.HasOne(e => e.Branch)
             .WithMany()
             .HasForeignKey(e => e.BranchId)

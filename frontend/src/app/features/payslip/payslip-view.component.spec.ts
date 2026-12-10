@@ -66,7 +66,9 @@ describe('PayslipViewComponent', () => {
     };
 
     req.flush(mockPayslip);
-    httpMock.expectOne('/api/employees/emp-1/adjustments?month=2026-03').flush([]);
+    httpMock
+      .expectOne('/api/employees/emp-1/adjustments?pageNumber=1&pageSize=50&month=2026-03')
+      .flush({ items: [], pageNumber: 1, pageSize: 50, totalCount: 0, totalPages: 0, hasPreviousPage: false, hasNextPage: false });
     await fixture.whenStable();
     fixture.detectChanges();
 
@@ -95,7 +97,9 @@ describe('PayslipViewComponent', () => {
       },
       { status: 422, statusText: 'Unprocessable Entity' }
     );
-    httpMock.expectOne('/api/employees/emp-1/adjustments?month=2026-03').flush([]);
+    httpMock
+      .expectOne('/api/employees/emp-1/adjustments?pageNumber=1&pageSize=50&month=2026-03')
+      .flush({ items: [], pageNumber: 1, pageSize: 50, totalCount: 0, totalPages: 0, hasPreviousPage: false, hasNextPage: false });
 
     await fixture.whenStable();
     fixture.detectChanges();

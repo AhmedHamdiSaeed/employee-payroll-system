@@ -1,6 +1,7 @@
 using EmployeePayroll.Application.Common;
 using EmployeePayroll.Application.DTOs.Enterprise;
 using EmployeePayroll.Application.Interfaces;
+using EmployeePayroll.Domain.Common;
 using EmployeePayroll.Domain.Entities;
 using EmployeePayroll.Domain.Enums;
 using EmployeePayroll.Domain.Exceptions;
@@ -47,10 +48,17 @@ public sealed class LeaveAndHolidayService : ILeaveAndHolidayService
         _timeProvider = timeProvider ?? TimeProvider.System;
     }
 
-    public async Task<IReadOnlyList<PublicHolidayDto>> GetHolidaysAsync(CancellationToken cancellationToken = default)
+    public async Task<PagedResult<PublicHolidayDto>> GetHolidaysAsync(
+        int pageNumber = 1,
+        int pageSize = 20,
+        CancellationToken cancellationToken = default)
     {
-        var list = await _holidayRepository.GetAllAsync(cancellationToken);
-        return list.Select(h => new PublicHolidayDto(h.Id, h.Name, h.Date, h.IsRecurring)).ToList();
+        var paged = await _holidayRepository.GetPagedAsync(pageNumber, pageSize, cancellationToken);
+        return new PagedResult<PublicHolidayDto>(
+            paged.Items.Select(h => new PublicHolidayDto(h.Id, h.Name, h.Date, h.IsRecurring)).ToList(),
+            paged.PageNumber,
+            paged.PageSize,
+            paged.TotalCount);
     }
 
     public async Task<PublicHolidayDto> CreateHolidayAsync(CreateHolidayRequest request, CancellationToken cancellationToken = default)
@@ -87,9 +95,11 @@ public sealed class LeaveAndHolidayService : ILeaveAndHolidayService
         await _unitOfWork.SaveChangesAsync(cancellationToken);
     }
 
-    public async Task<IReadOnlyList<LeaveRequestDto>> GetLeaveRequestsAsync(
+    public async Task<PagedResult<LeaveRequestDto>> GetLeaveRequestsAsync(
         Guid? employeeId = null,
         LeaveStatus? status = null,
+        int pageNumber = 1,
+        int pageSize = 20,
         CancellationToken cancellationToken = default)
     {
         Guid? effectiveEmployeeId = employeeId;
@@ -99,8 +109,12 @@ public sealed class LeaveAndHolidayService : ILeaveAndHolidayService
                 ?? throw new ForbiddenException("Your user account is not linked to an employee profile.");
         }
 
-        var items = await _leaveRepository.GetAllAsync(effectiveEmployeeId, status, cancellationToken);
-        return items.Select(MapLeave).ToList();
+        var paged = await _leaveRepository.GetPagedAsync(effectiveEmployeeId, status, pageNumber, pageSize, cancellationToken);
+        return new PagedResult<LeaveRequestDto>(
+            paged.Items.Select(MapLeave).ToList(),
+            paged.PageNumber,
+            paged.PageSize,
+            paged.TotalCount);
     }
 
     public async Task<LeaveRequestDto> SubmitLeaveAsync(CreateLeaveRequest request, CancellationToken cancellationToken = default)
@@ -266,10 +280,18 @@ public sealed class OrganizationService : IOrganizationService
         _jobValidator = jobValidator;
     }
 
-    public async Task<IReadOnlyList<BranchDto>> GetBranchesAsync(CancellationToken cancellationToken = default) =>
-        (await _orgRepository.GetBranchesAsync(cancellationToken))
-            .Select(b => new BranchDto(b.Id, b.Code, b.Name, b.City, b.Country))
-            .ToList();
+    public async Task<PagedResult<BranchDto>> GetBranchesAsync(
+        int pageNumber = 1,
+        int pageSize = 20,
+        CancellationToken cancellationToken = default)
+    {
+        var paged = await _orgRepository.GetBranchesPagedAsync(pageNumber, pageSize, cancellationToken);
+        return new PagedResult<BranchDto>(
+            paged.Items.Select(b => new BranchDto(b.Id, b.Code, b.Name, b.City, b.Country)).ToList(),
+            paged.PageNumber,
+            paged.PageSize,
+            paged.TotalCount);
+    }
 
     public async Task<BranchDto> CreateBranchAsync(CreateBranchRequest request, CancellationToken cancellationToken = default)
     {
@@ -303,10 +325,18 @@ public sealed class OrganizationService : IOrganizationService
         await _unitOfWork.SaveChangesAsync(cancellationToken);
     }
 
-    public async Task<IReadOnlyList<DepartmentEntityDto>> GetDepartmentsAsync(CancellationToken cancellationToken = default) =>
-        (await _orgRepository.GetDepartmentsAsync(cancellationToken))
-            .Select(d => new DepartmentEntityDto(d.Id, d.Code, d.Name, d.CostCenter))
-            .ToList();
+    public async Task<PagedResult<DepartmentEntityDto>> GetDepartmentsAsync(
+        int pageNumber = 1,
+        int pageSize = 20,
+        CancellationToken cancellationToken = default)
+    {
+        var paged = await _orgRepository.GetDepartmentsPagedAsync(pageNumber, pageSize, cancellationToken);
+        return new PagedResult<DepartmentEntityDto>(
+            paged.Items.Select(d => new DepartmentEntityDto(d.Id, d.Code, d.Name, d.CostCenter)).ToList(),
+            paged.PageNumber,
+            paged.PageSize,
+            paged.TotalCount);
+    }
 
     public async Task<DepartmentEntityDto> CreateDepartmentAsync(CreateDepartmentRequest request, CancellationToken cancellationToken = default)
     {
@@ -339,10 +369,18 @@ public sealed class OrganizationService : IOrganizationService
         await _unitOfWork.SaveChangesAsync(cancellationToken);
     }
 
-    public async Task<IReadOnlyList<JobTitleEntityDto>> GetJobTitlesAsync(CancellationToken cancellationToken = default) =>
-        (await _orgRepository.GetJobTitlesAsync(cancellationToken))
-            .Select(j => new JobTitleEntityDto(j.Id, j.Code, j.Title))
-            .ToList();
+    public async Task<PagedResult<JobTitleEntityDto>> GetJobTitlesAsync(
+        int pageNumber = 1,
+        int pageSize = 20,
+        CancellationToken cancellationToken = default)
+    {
+        var paged = await _orgRepository.GetJobTitlesPagedAsync(pageNumber, pageSize, cancellationToken);
+        return new PagedResult<JobTitleEntityDto>(
+            paged.Items.Select(j => new JobTitleEntityDto(j.Id, j.Code, j.Title)).ToList(),
+            paged.PageNumber,
+            paged.PageSize,
+            paged.TotalCount);
+    }
 
     public async Task<JobTitleEntityDto> CreateJobTitleAsync(CreateJobTitleRequest request, CancellationToken cancellationToken = default)
     {
@@ -374,7 +412,10 @@ public sealed class OrganizationService : IOrganizationService
         await _unitOfWork.SaveChangesAsync(cancellationToken);
     }
 
-    public async Task<IReadOnlyList<OrgChartNodeDto>> GetOrgChartAsync(CancellationToken cancellationToken = default)
+    public async Task<PagedResult<OrgChartNodeDto>> GetOrgChartAsync(
+        int pageNumber = 1,
+        int pageSize = 20,
+        CancellationToken cancellationToken = default)
     {
         var active = await _employeeRepository.GetAllActiveWithDetailsAsync(cancellationToken);
         var lookup = active.ToLookup(e => e.ManagerId);
@@ -388,10 +429,15 @@ public sealed class OrganizationService : IOrganizationService
             emp.ManagerId,
             lookup[emp.Id].Select(BuildNode).ToList());
 
-        return active
+        var roots = active
             .Where(e => !e.ManagerId.HasValue || !ids.Contains(e.ManagerId.Value))
             .Select(BuildNode)
             .ToList();
+
+        var safePage = Math.Max(1, pageNumber);
+        var safeSize = Math.Clamp(pageSize <= 0 ? 20 : pageSize, 1, 200);
+        var pageItems = roots.Skip((safePage - 1) * safeSize).Take(safeSize).ToList();
+        return new PagedResult<OrgChartNodeDto>(pageItems, safePage, safeSize, roots.Count);
     }
 
     private void EnsureHr()
@@ -431,8 +477,10 @@ public sealed class LoanService : ILoanService
         _timeProvider = timeProvider ?? TimeProvider.System;
     }
 
-    public async Task<IReadOnlyList<EmployeeLoanDto>> GetLoansAsync(
+    public async Task<PagedResult<EmployeeLoanDto>> GetLoansAsync(
         Guid? employeeId = null,
+        int pageNumber = 1,
+        int pageSize = 20,
         CancellationToken cancellationToken = default)
     {
         Guid? targetId = employeeId;
@@ -442,8 +490,12 @@ public sealed class LoanService : ILoanService
                 ?? throw new ForbiddenException("You can only view your own loans.");
         }
 
-        var items = await _loanRepository.GetAllAsync(targetId, cancellationToken);
-        return items.Select(MapLoan).ToList();
+        var paged = await _loanRepository.GetPagedAsync(targetId, pageNumber, pageSize, cancellationToken);
+        return new PagedResult<EmployeeLoanDto>(
+            paged.Items.Select(MapLoan).ToList(),
+            paged.PageNumber,
+            paged.PageSize,
+            paged.TotalCount);
     }
 
     public async Task<EmployeeLoanDto> CreateLoanAsync(CreateLoanRequest request, CancellationToken cancellationToken = default)
@@ -523,18 +575,25 @@ public sealed class NotificationService : INotificationService
         _currentUser = currentUser;
     }
 
-    public async Task<IReadOnlyList<NotificationLogDto>> GetRecentAsync(CancellationToken cancellationToken = default)
+    public async Task<PagedResult<NotificationLogDto>> GetRecentAsync(
+        int pageNumber = 1,
+        int pageSize = 20,
+        CancellationToken cancellationToken = default)
     {
         Guid? employeeId = _currentUser.IsHr || _currentUser.IsPayrollApprover ? null : _currentUser.EmployeeId;
-        var list = await _repository.GetRecentAsync(employeeId, cancellationToken);
-        return list.Select(n => new NotificationLogDto(
-            n.Id,
-            n.EmployeeId,
-            n.RecipientEmail,
-            n.Subject,
-            n.BodyPreview,
-            n.Status,
-            n.CreatedAtUtc)).ToList();
+        var paged = await _repository.GetPagedAsync(employeeId, pageNumber, pageSize, cancellationToken);
+        return new PagedResult<NotificationLogDto>(
+            paged.Items.Select(n => new NotificationLogDto(
+                n.Id,
+                n.EmployeeId,
+                n.RecipientEmail,
+                n.Subject,
+                n.BodyPreview,
+                n.Status,
+                n.CreatedAtUtc)).ToList(),
+            paged.PageNumber,
+            paged.PageSize,
+            paged.TotalCount);
     }
 }
 
@@ -569,16 +628,24 @@ public sealed class DocumentAndAssetService : IDocumentAndAssetService
         _timeProvider = timeProvider ?? TimeProvider.System;
     }
 
-    public async Task<IReadOnlyList<EmployeeDocumentDto>> GetDocumentsAsync(Guid employeeId, CancellationToken cancellationToken = default)
+    public async Task<PagedResult<EmployeeDocumentDto>> GetDocumentsAsync(
+        Guid employeeId,
+        int pageNumber = 1,
+        int pageSize = 20,
+        CancellationToken cancellationToken = default)
     {
         if (!_currentUser.IsHr && _currentUser.EmployeeId != employeeId)
         {
             throw new ForbiddenException("You can only view your own documents.");
         }
 
-        var list = await _docRepository.GetForEmployeeAsync(employeeId, cancellationToken);
-        return list.Select(d => new EmployeeDocumentDto(
-            d.Id, d.EmployeeId, d.Title, d.Category, d.FileName, d.ExpiresOn, d.UploadedAtUtc)).ToList();
+        var paged = await _docRepository.GetPagedForEmployeeAsync(employeeId, pageNumber, pageSize, cancellationToken);
+        return new PagedResult<EmployeeDocumentDto>(
+            paged.Items.Select(d => new EmployeeDocumentDto(
+                d.Id, d.EmployeeId, d.Title, d.Category, d.FileName, d.ExpiresOn, d.UploadedAtUtc)).ToList(),
+            paged.PageNumber,
+            paged.PageSize,
+            paged.TotalCount);
     }
 
     public async Task<EmployeeDocumentDto> AddDocumentAsync(CreateDocumentRequest request, CancellationToken cancellationToken = default)
@@ -621,11 +688,18 @@ public sealed class DocumentAndAssetService : IDocumentAndAssetService
         await _unitOfWork.SaveChangesAsync(cancellationToken);
     }
 
-    public async Task<IReadOnlyList<CompanyAssetDto>> GetAssetsAsync(CancellationToken cancellationToken = default)
+    public async Task<PagedResult<CompanyAssetDto>> GetAssetsAsync(
+        int pageNumber = 1,
+        int pageSize = 20,
+        CancellationToken cancellationToken = default)
     {
         Guid? filterEmp = _currentUser.IsHr ? null : _currentUser.EmployeeId;
-        var list = await _assetRepository.GetAllAsync(filterEmp, cancellationToken);
-        return list.Select(MapAsset).ToList();
+        var paged = await _assetRepository.GetPagedAsync(filterEmp, pageNumber, pageSize, cancellationToken);
+        return new PagedResult<CompanyAssetDto>(
+            paged.Items.Select(MapAsset).ToList(),
+            paged.PageNumber,
+            paged.PageSize,
+            paged.TotalCount);
     }
 
     public async Task<CompanyAssetDto> CreateAssetAsync(CreateAssetRequest request, CancellationToken cancellationToken = default)

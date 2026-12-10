@@ -20,8 +20,9 @@ export class EmployeeApiService {
       .set('pageNumber', query.pageNumber)
       .set('pageSize', query.pageSize);
 
-    if (query.searchTerm?.trim()) {
-      params = params.set('searchTerm', query.searchTerm.trim());
+    const normalizedSearch = query.searchTerm?.trim().replace(/\s+/g, ' ');
+    if (normalizedSearch) {
+      params = params.set('searchTerm', normalizedSearch);
     }
     if (query.department?.trim()) {
       params = params.set('department', query.department.trim());

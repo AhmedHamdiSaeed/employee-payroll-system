@@ -4,6 +4,7 @@ using System.Text.Json;
 using EmployeePayroll.Application.Common;
 using EmployeePayroll.Application.DTOs.Enterprise;
 using EmployeePayroll.Application.Interfaces;
+using EmployeePayroll.Domain.Common;
 using EmployeePayroll.Domain.Entities;
 using EmployeePayroll.Domain.Enums;
 using EmployeePayroll.Domain.Exceptions;
@@ -58,11 +59,36 @@ public sealed class PayrollRunService : IPayrollRunService
         _timeProvider = timeProvider ?? TimeProvider.System;
     }
 
-    public async Task<IReadOnlyList<PayrollRunSummaryDto>> GetAllAsync(CancellationToken cancellationToken = default)
+    public async Task<PagedResult<PayrollRunSummaryDto>> GetPagedAsync(
+        int pageNumber = 1,
+        int pageSize = 20,
+        CancellationToken cancellationToken = default)
     {
         EnsureOperatorOrApprover();
-        var runs = await _runRepository.GetAllAsync(cancellationToken);
-        return runs.Select(MapSummary).ToList();
+        var paged = await _runRepository.GetPagedAsync(pageNumber, pageSize, cancellationToken);
+        return new PagedResult<PayrollRunSummaryDto>(
+            paged.Items.Select(MapSummary).ToList(),
+            paged.PageNumber,
+            paged.PageSize,
+            paged.TotalCount);
+    }
+
+    public async Task<PagedResult<PayslipSnapshotSummaryDto>> GetSnapshotsPagedAsync(
+        Guid payrollRunId,
+        int pageNumber = 1,
+        int pageSize = 20,
+        CancellationToken cancellationToken = default)
+    {
+        EnsureOperatorOrApprover();
+        _ = await _runRepository.GetByIdAsync(payrollRunId, includeSnapshots: false, cancellationToken)
+            ?? throw new NotFoundException($"Payroll run '{payrollRunId}' was not found.", "payroll_run_not_found");
+
+        var paged = await _runRepository.GetSnapshotsPagedAsync(payrollRunId, pageNumber, pageSize, cancellationToken);
+        return new PagedResult<PayslipSnapshotSummaryDto>(
+            paged.Items.Select(MapSnapshotSummary).ToList(),
+            paged.PageNumber,
+            paged.PageSize,
+            paged.TotalCount);
     }
 
     public async Task<PayrollRunDto> GetByIdAsync(Guid id, CancellationToken cancellationToken = default)
@@ -436,22 +462,24 @@ public sealed class PayrollRunService : IPayrollRunService
         run.PaidAtUtc,
         run.Snapshots
             .OrderBy(s => s.EmployeeName, StringComparer.OrdinalIgnoreCase)
-            .Select(s => new PayslipSnapshotSummaryDto(
-                s.Id,
-                s.EmployeeId,
-                s.EmployeeName,
-                s.EmployeeEmail,
-                s.Department,
-                s.JobTitle,
-                s.IsProrated,
-                s.BaseMonthlySalary,
-                s.ProratedBaseSalary,
-                s.TotalAllowances,
-                s.TotalAdjustmentEarnings,
-                s.GrossSalary,
-                s.IncomeTax,
-                s.SocialInsurance,
-                s.TotalOtherDeductions,
-                s.NetSalary))
+            .Select(MapSnapshotSummary)
             .ToList());
+
+    private static PayslipSnapshotSummaryDto MapSnapshotSummary(PayslipSnapshot s) => new(
+        s.Id,
+        s.EmployeeId,
+        s.EmployeeName,
+        s.EmployeeEmail,
+        s.Department,
+        s.JobTitle,
+        s.IsProrated,
+        s.BaseMonthlySalary,
+        s.ProratedBaseSalary,
+        s.TotalAllowances,
+        s.TotalAdjustmentEarnings,
+        s.GrossSalary,
+        s.IncomeTax,
+        s.SocialInsurance,
+        s.TotalOtherDeductions,
+        s.NetSalary);
 }

@@ -152,6 +152,16 @@ public sealed class DatabaseSeeder
     {
         if (await _dbContext.Employees.IgnoreQueryFilters().AnyAsync(cancellationToken))
         {
+            var missingKeys = await _dbContext.Employees
+                .IgnoreQueryFilters()
+                .Where(e => e.NormalizedSearchKey == "")
+                .ToListAsync(cancellationToken);
+
+            if (missingKeys.Count > 0)
+            {
+                await _dbContext.SaveChangesAsync(cancellationToken);
+            }
+
             return;
         }
 

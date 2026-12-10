@@ -155,7 +155,9 @@ describe('Frontend End-to-End Integration Flows', () => {
     const slipReq = httpMock.expectOne(`/api/employees/emp-maya/payslip?month=${currentYearMonth()}`);
     expect(slipReq.request.headers.get('Authorization')).toBe('Bearer hr-jwt-token');
     slipReq.flush(mayaPayslip);
-    httpMock.expectOne(`/api/employees/emp-maya/adjustments?month=${currentYearMonth()}`).flush([]);
+    httpMock
+      .expectOne(`/api/employees/emp-maya/adjustments?pageNumber=1&pageSize=50&month=${currentYearMonth()}`)
+      .flush({ items: [], pageNumber: 1, pageSize: 50, totalCount: 0, totalPages: 0, hasPreviousPage: false, hasNextPage: false });
 
     await flushMicrotasks();
     harness.detectChanges();
@@ -196,7 +198,9 @@ describe('Frontend End-to-End Integration Flows', () => {
     const ownSlipReq = httpMock.expectOne(`/api/employees/emp-maya/payslip?month=${currentYearMonth()}`);
     expect(ownSlipReq.request.headers.get('Authorization')).toBe('Bearer emp-jwt-token');
     ownSlipReq.flush(mayaPayslip);
-    httpMock.expectOne(`/api/employees/emp-maya/adjustments?month=${currentYearMonth()}`).flush([]);
+    httpMock
+      .expectOne(`/api/employees/emp-maya/adjustments?pageNumber=1&pageSize=50&month=${currentYearMonth()}`)
+      .flush({ items: [], pageNumber: 1, pageSize: 50, totalCount: 0, totalPages: 0, hasPreviousPage: false, hasNextPage: false });
 
     await flushMicrotasks();
     harness.detectChanges();

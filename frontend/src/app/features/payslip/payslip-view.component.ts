@@ -115,11 +115,11 @@ export class PayslipViewComponent {
       return id && month ? { id, month } : undefined;
     },
     loader: ({ request }) =>
-      request ? this.enterpriseApi.getAdjustments(request.id, request.month) : EMPTY
+      request ? this.enterpriseApi.getAdjustments(request.id, request.month, 1, 50) : EMPTY
   });
 
   readonly payslip = computed(() => this.payslipResource.value());
-  readonly adjustments = computed(() => this.adjustmentsResource.value() ?? []);
+  readonly adjustments = computed(() => this.adjustmentsResource.value()?.items ?? []);
 
   readonly errorDetails = computed(() => {
     const err = this.payslipResource.error();

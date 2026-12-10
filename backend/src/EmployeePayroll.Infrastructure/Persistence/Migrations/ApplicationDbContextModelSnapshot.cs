@@ -313,6 +313,13 @@ namespace EmployeePayroll.Infrastructure.Persistence.Migrations
                     b.Property<Guid?>("ManagerId")
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<string>("NormalizedSearchKey")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(600)
+                        .HasColumnType("nvarchar(600)")
+                        .HasDefaultValue("");
+
                     b.Property<string>("Status")
                         .IsRequired()
                         .HasMaxLength(20)
@@ -334,6 +341,8 @@ namespace EmployeePayroll.Infrastructure.Persistence.Migrations
                     b.HasIndex("JobTitleId");
 
                     b.HasIndex("ManagerId");
+
+                    b.HasIndex("NormalizedSearchKey");
 
                     b.ToTable("Employees", (string)null);
                 });

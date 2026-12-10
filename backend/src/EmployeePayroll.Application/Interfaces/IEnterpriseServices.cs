@@ -11,7 +11,8 @@ public interface IPayrollSettingsProvider
 
 public interface IPayrollRunService
 {
-    Task<IReadOnlyList<PayrollRunSummaryDto>> GetAllAsync(CancellationToken cancellationToken = default);
+    Task<PagedResult<PayrollRunSummaryDto>> GetPagedAsync(int pageNumber = 1, int pageSize = 20, CancellationToken cancellationToken = default);
+    Task<PagedResult<PayslipSnapshotSummaryDto>> GetSnapshotsPagedAsync(Guid payrollRunId, int pageNumber = 1, int pageSize = 20, CancellationToken cancellationToken = default);
     Task<PayrollRunDto> GetByIdAsync(Guid id, CancellationToken cancellationToken = default);
     Task<PayrollRunDto> CreateOrRecalculateDraftAsync(CreatePayrollRunRequest request, CancellationToken cancellationToken = default);
     Task<PayrollRunDto> ReviewAsync(Guid id, CancellationToken cancellationToken = default);
@@ -23,7 +24,7 @@ public interface IPayrollRunService
 
 public interface IPayrollAdjustmentService
 {
-    Task<IReadOnlyList<PayrollAdjustmentDto>> GetForEmployeePeriodAsync(Guid employeeId, string month, CancellationToken cancellationToken = default);
+    Task<PagedResult<PayrollAdjustmentDto>> GetForEmployeePeriodAsync(Guid employeeId, string month, int pageNumber = 1, int pageSize = 20, CancellationToken cancellationToken = default);
     Task<PayrollAdjustmentDto> CreateAsync(CreatePayrollAdjustmentRequest request, CancellationToken cancellationToken = default);
     Task DeleteAsync(Guid id, CancellationToken cancellationToken = default);
 }

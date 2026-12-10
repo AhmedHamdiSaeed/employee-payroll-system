@@ -10,12 +10,13 @@ import { PageHelpTopic, TourStep } from '../../core/services/guided-tour.service
 import { I18nService } from '../../core/services/i18n.service';
 import { ToastService } from '../../core/services/toast.service';
 import { PageGuideBannerComponent } from '../../shared/components/page-guide-banner.component';
+import { PaginationBarComponent } from '../../shared/components/pagination-bar.component';
 import { currentYearMonth, positiveNumberValidator } from '../../shared/validators/employee.validators';
 
 @Component({
   selector: 'app-loans',
   standalone: true,
-  imports: [CurrencyPipe, ReactiveFormsModule, PageGuideBannerComponent],
+  imports: [CurrencyPipe, ReactiveFormsModule, PageGuideBannerComponent, PaginationBarComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <main class="page-container">
@@ -91,6 +92,17 @@ import { currentYearMonth, positiveNumberValidator } from '../../shared/validato
             </tbody>
           </table>
         </div>
+
+        <app-pagination-bar
+          [pageNumber]="pageNumber()"
+          [pageSize]="pageSize()"
+          [totalCount]="loansRes.value()?.totalCount ?? 0"
+          [totalPages]="loansRes.value()?.totalPages ?? 0"
+          [hasPreviousPage]="loansRes.value()?.hasPreviousPage ?? false"
+          [hasNextPage]="loansRes.value()?.hasNextPage ?? false"
+          [itemCount]="loans().length"
+          (pageChange)="pageNumber.set($event)"
+          (pageSizeChange)="pageSize.set($event); pageNumber.set(1)" />
       </section>
     </main>
   `,
@@ -119,6 +131,8 @@ export class LoansComponent {
   readonly i18n = inject(I18nService);
 
   readonly busy = signal(false);
+  readonly pageNumber = signal(1);
+  readonly pageSize = signal(10);
 
   readonly employeesRes = rxResource({
     loader: () =>
@@ -126,10 +140,13 @@ export class LoansComponent {
         ? this.employeeApi.getEmployees({ pageNumber: 1, pageSize: 100 })
         : of({ items: [], pageNumber: 1, pageSize: 10, totalCount: 0, totalPages: 0, hasPreviousPage: false, hasNextPage: false })
   });
-  readonly loansRes = rxResource({ loader: () => this.enterpriseApi.getLoans() });
+  readonly loansRes = rxResource({
+    request: () => ({ p: this.pageNumber(), s: this.pageSize() }),
+    loader: ({ request }) => this.enterpriseApi.getLoans(request.p, request.s)
+  });
 
   readonly employees = computed(() => this.employeesRes.value()?.items ?? []);
-  readonly loans = computed(() => this.loansRes.value() ?? []);
+  readonly loans = computed(() => this.loansRes.value()?.items ?? []);
 
   readonly form = new FormGroup({
     employeeId: new FormControl('', { nonNullable: true, validators: [Validators.required] }),

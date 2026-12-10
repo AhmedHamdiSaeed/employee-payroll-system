@@ -62,6 +62,79 @@ public sealed class ImportServiceTests
     }
 
     [Fact]
+    public async Task GetEmployeesTemplateAsync_DefaultEmptyMultiSheet_ShouldContainAllStyledSheetsWithZeroDataRows()
+    {
+        var sut = CreateSut();
+
+        var (fileName, contentType, content) = await sut.GetEmployeesTemplateAsync();
+
+        fileName.Should().Be("payrollpro-import-template.xlsx");
+        contentType.Should().Be(ImportService.ExcelContentType);
+
+        using var ms = new MemoryStream(content);
+        using var wb = new XLWorkbook(ms);
+
+        string[] expectedSheets =
+        [
+            "Branches", "Departments", "JobTitles", "Employees",
+            "PublicHolidays", "LeaveRequests", "EmployeeLoans",
+            "CompanyAssets", "EmployeeDocuments", "PayrollAdjustments", "Lookups"
+        ];
+        wb.Worksheets.Select(w => w.Name).Should().Contain(expectedSheets);
+
+        foreach (var ws in wb.Worksheets)
+        {
+            ws.Cell(1, 1).Style.Fill.BackgroundColor.Color.ToArgb().Should().Be(XLColor.FromHtml("#FFF9C4").Color.ToArgb());
+            ws.Cell(3, 1).Style.Fill.BackgroundColor.Color.ToArgb().Should().Be(XLColor.FromHtml("#D9E1F2").Color.ToArgb());
+            ws.Cell(3, 1).GetRichText().Should().Contain(rt => rt.Text.Contains('*') && rt.FontColor.Color.ToArgb() == XLColor.Red.Color.ToArgb());
+            if (ws.Name != "Lookups")
+            {
+                ws.LastRowUsed()!.RowNumber().Should().Be(3);
+            }
+        }
+    }
+
+    [Fact]
+    public async Task DownloadReportAsync_ShouldGenerateStyledMultiSheetExcelReport()
+    {
+        var sut = CreateSut();
+        var batchId = Guid.NewGuid();
+        _importRepo.GetByIdAsync(batchId, Arg.Any<CancellationToken>())
+            .Returns(new ImportBatch
+            {
+                Id = batchId,
+                FileName = "payrollpro-full-seed-1000.xlsx",
+                Status = ImportBatchStatus.Completed,
+                UploadedByEmail = "hr@payrollpro.local",
+                TotalRows = 2,
+                SucceededRows = 1,
+                FailedRows = 1,
+                ResultReportCsv =
+                    "Sheet,RowNumber,Key,Result,Details\n" +
+                    "Branches,4,HQ-US,Failed,\"Duplicate Branch Code 'HQ-US' already exists.\"\n" +
+                    "Employees,4,sara.ali@payrollpro.local,Succeeded,\"Imported employee.\"\n"
+            });
+
+        var (fileName, contentType, bytes) = await sut.DownloadReportAsync(batchId);
+
+        fileName.Should().Be($"import-report-{batchId:N}.xlsx");
+        contentType.Should().Be(ImportService.ExcelContentType);
+
+        using var ms = new MemoryStream(bytes);
+        using var wb = new XLWorkbook(ms);
+        wb.Worksheets.Select(w => w.Name).Should().Contain(["Summary", "Branches", "Employees"]);
+
+        foreach (var tab in wb.Worksheets)
+        {
+            tab.Cell(1, 1).Style.Fill.BackgroundColor.Color.ToArgb().Should().Be(XLColor.FromHtml("#FFF9C4").Color.ToArgb());
+            tab.Cell(3, 1).Style.Fill.BackgroundColor.Color.ToArgb().Should().Be(XLColor.FromHtml("#D9E1F2").Color.ToArgb());
+        }
+
+        wb.Worksheet("Branches").Cell(4, 3).GetString().Should().Be("Failed");
+        wb.Worksheet("Employees").Cell(4, 3).GetString().Should().Be("Succeeded");
+    }
+
+    [Fact]
     public async Task GetEmployeesTemplateAsync_With1000RowsAndMultiSheet_ShouldProduceAllStyledSheetsWithRealisticDataAndRedRequiredStars()
     {
         var sut = CreateSut();
@@ -82,7 +155,7 @@ public sealed class ImportServiceTests
         ];
         wb.Worksheets.Select(w => w.Name).Should().Contain(expectedSheets);
 
-        foreach (var sheetName in expectedSheets.Where(s => s != "Lookups"))
+        foreach (var sheetName in expectedSheets)
         {
             var ws = wb.Worksheet(sheetName);
             ws.Cell(1, 1).Style.Fill.BackgroundColor.Color.ToArgb().Should().Be(XLColor.FromHtml("#FFF9C4").Color.ToArgb());

@@ -1,3 +1,4 @@
+using EmployeePayroll.Domain.Common;
 using EmployeePayroll.Domain.Entities;
 using EmployeePayroll.Domain.Enums;
 using EmployeePayroll.Domain.Interfaces;
@@ -7,9 +8,12 @@ namespace EmployeePayroll.Infrastructure.Persistence.Repositories;
 
 public sealed class ImportBatchRepository(ApplicationDbContext db) : IImportBatchRepository
 {
-    public async Task<IReadOnlyList<ImportBatch>> GetAllAsync(CancellationToken cancellationToken = default)
+    public async Task<PagedResult<ImportBatch>> GetPagedAsync(
+        int pageNumber,
+        int pageSize,
+        CancellationToken cancellationToken = default)
     {
-        var list = await db.ImportBatches
+        var query = db.ImportBatches
             .AsNoTracking()
             .Select(x => new ImportBatch
             {
@@ -25,9 +29,15 @@ public sealed class ImportBatchRepository(ApplicationDbContext db) : IImportBatc
                 UploadedByEmail = x.UploadedByEmail,
                 CreatedAtUtc = x.CreatedAtUtc,
                 CompletedAtUtc = x.CompletedAtUtc
-            })
-            .ToListAsync(cancellationToken);
-        return list.OrderByDescending(x => x.CreatedAtUtc).ToList();
+            });
+
+        return await query.ToPagedResultAsync(
+            q => q.OrderByDescending(x => x.CreatedAtUtc),
+            items => items.OrderByDescending(x => x.CreatedAtUtc),
+            db.Database.IsSqlServer(),
+            pageNumber,
+            pageSize,
+            cancellationToken);
     }
 
     public async Task<ImportBatch?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default) =>
@@ -50,6 +60,20 @@ public sealed class HolidayRepository(ApplicationDbContext db) : IHolidayReposit
     public async Task<IReadOnlyList<PublicHoliday>> GetAllAsync(CancellationToken cancellationToken = default) =>
         await db.PublicHolidays.AsNoTracking().OrderBy(h => h.Date).ToListAsync(cancellationToken);
 
+    public async Task<PagedResult<PublicHoliday>> GetPagedAsync(
+        int pageNumber,
+        int pageSize,
+        CancellationToken cancellationToken = default) =>
+        await db.PublicHolidays
+            .AsNoTracking()
+            .ToPagedResultAsync(
+                q => q.OrderBy(h => h.Date),
+                items => items.OrderBy(h => h.Date),
+                db.Database.IsSqlServer(),
+                pageNumber,
+                pageSize,
+                cancellationToken);
+
     public async Task<PublicHoliday?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default) =>
         await db.PublicHolidays.FirstOrDefaultAsync(h => h.Id == id, cancellationToken);
 
@@ -61,17 +85,24 @@ public sealed class HolidayRepository(ApplicationDbContext db) : IHolidayReposit
 
 public sealed class LeaveRequestRepository(ApplicationDbContext db) : ILeaveRequestRepository
 {
-    public async Task<IReadOnlyList<LeaveRequest>> GetAllAsync(
-        Guid? employeeId = null,
-        LeaveStatus? status = null,
+    public async Task<PagedResult<LeaveRequest>> GetPagedAsync(
+        Guid? employeeId,
+        LeaveStatus? status,
+        int pageNumber,
+        int pageSize,
         CancellationToken cancellationToken = default)
     {
         var query = db.LeaveRequests.AsNoTracking().Include(l => l.Employee).AsQueryable();
         if (employeeId.HasValue) query = query.Where(l => l.EmployeeId == employeeId.Value);
         if (status.HasValue) query = query.Where(l => l.Status == status.Value);
 
-        var items = await query.ToListAsync(cancellationToken);
-        return items.OrderByDescending(l => l.CreatedAtUtc).ToList();
+        return await query.ToPagedResultAsync(
+            q => q.OrderByDescending(l => l.CreatedAtUtc),
+            items => items.OrderByDescending(l => l.CreatedAtUtc),
+            db.Database.IsSqlServer(),
+            pageNumber,
+            pageSize,
+            cancellationToken);
     }
 
     public async Task<LeaveRequest?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default) =>
@@ -91,6 +122,20 @@ public sealed class OrganizationRepository(ApplicationDbContext db) : IOrganizat
     public async Task<IReadOnlyList<Branch>> GetBranchesAsync(CancellationToken cancellationToken = default) =>
         await db.Branches.AsNoTracking().OrderBy(b => b.Name).ToListAsync(cancellationToken);
 
+    public async Task<PagedResult<Branch>> GetBranchesPagedAsync(
+        int pageNumber,
+        int pageSize,
+        CancellationToken cancellationToken = default) =>
+        await db.Branches
+            .AsNoTracking()
+            .ToPagedResultAsync(
+                q => q.OrderBy(b => b.Name),
+                items => items.OrderBy(b => b.Name, StringComparer.OrdinalIgnoreCase),
+                db.Database.IsSqlServer(),
+                pageNumber,
+                pageSize,
+                cancellationToken);
+
     public async Task<bool> ExistsBranchCodeAsync(string code, CancellationToken cancellationToken = default) =>
         await db.Branches.AnyAsync(b => b.Code == code.Trim().ToUpperInvariant(), cancellationToken);
 
@@ -104,6 +149,20 @@ public sealed class OrganizationRepository(ApplicationDbContext db) : IOrganizat
 
     public async Task<IReadOnlyList<DepartmentEntity>> GetDepartmentsAsync(CancellationToken cancellationToken = default) =>
         await db.Departments.AsNoTracking().OrderBy(d => d.Name).ToListAsync(cancellationToken);
+
+    public async Task<PagedResult<DepartmentEntity>> GetDepartmentsPagedAsync(
+        int pageNumber,
+        int pageSize,
+        CancellationToken cancellationToken = default) =>
+        await db.Departments
+            .AsNoTracking()
+            .ToPagedResultAsync(
+                q => q.OrderBy(d => d.Name),
+                items => items.OrderBy(d => d.Name, StringComparer.OrdinalIgnoreCase),
+                db.Database.IsSqlServer(),
+                pageNumber,
+                pageSize,
+                cancellationToken);
 
     public async Task<bool> ExistsDepartmentCodeAsync(string code, CancellationToken cancellationToken = default) =>
         await db.Departments.AnyAsync(d => d.Code == code.Trim().ToUpperInvariant(), cancellationToken);
@@ -119,6 +178,20 @@ public sealed class OrganizationRepository(ApplicationDbContext db) : IOrganizat
     public async Task<IReadOnlyList<JobTitleEntity>> GetJobTitlesAsync(CancellationToken cancellationToken = default) =>
         await db.JobTitles.AsNoTracking().OrderBy(j => j.Title).ToListAsync(cancellationToken);
 
+    public async Task<PagedResult<JobTitleEntity>> GetJobTitlesPagedAsync(
+        int pageNumber,
+        int pageSize,
+        CancellationToken cancellationToken = default) =>
+        await db.JobTitles
+            .AsNoTracking()
+            .ToPagedResultAsync(
+                q => q.OrderBy(j => j.Title),
+                items => items.OrderBy(j => j.Title, StringComparer.OrdinalIgnoreCase),
+                db.Database.IsSqlServer(),
+                pageNumber,
+                pageSize,
+                cancellationToken);
+
     public async Task<bool> ExistsJobTitleCodeAsync(string code, CancellationToken cancellationToken = default) =>
         await db.JobTitles.AnyAsync(j => j.Code == code.Trim().ToUpperInvariant(), cancellationToken);
 
@@ -133,12 +206,22 @@ public sealed class OrganizationRepository(ApplicationDbContext db) : IOrganizat
 
 public sealed class LoanRepository(ApplicationDbContext db) : ILoanRepository
 {
-    public async Task<IReadOnlyList<EmployeeLoan>> GetAllAsync(Guid? employeeId = null, CancellationToken cancellationToken = default)
+    public async Task<PagedResult<EmployeeLoan>> GetPagedAsync(
+        Guid? employeeId,
+        int pageNumber,
+        int pageSize,
+        CancellationToken cancellationToken = default)
     {
         var query = db.EmployeeLoans.AsNoTracking().Include(l => l.Employee).AsQueryable();
         if (employeeId.HasValue) query = query.Where(l => l.EmployeeId == employeeId.Value);
-        var items = await query.ToListAsync(cancellationToken);
-        return items.OrderByDescending(l => l.CreatedAtUtc).ToList();
+
+        return await query.ToPagedResultAsync(
+            q => q.OrderByDescending(l => l.CreatedAtUtc),
+            items => items.OrderByDescending(l => l.CreatedAtUtc),
+            db.Database.IsSqlServer(),
+            pageNumber,
+            pageSize,
+            cancellationToken);
     }
 
     public async Task<IReadOnlyList<EmployeeLoan>> GetActiveForPeriodAsync(Guid? employeeId, string payPeriod, CancellationToken cancellationToken = default)
@@ -165,12 +248,22 @@ public sealed class LoanRepository(ApplicationDbContext db) : ILoanRepository
 
 public sealed class NotificationRepository(ApplicationDbContext db) : INotificationRepository
 {
-    public async Task<IReadOnlyList<NotificationLog>> GetRecentAsync(Guid? employeeId = null, CancellationToken cancellationToken = default)
+    public async Task<PagedResult<NotificationLog>> GetPagedAsync(
+        Guid? employeeId,
+        int pageNumber,
+        int pageSize,
+        CancellationToken cancellationToken = default)
     {
         var query = db.NotificationLogs.AsNoTracking().AsQueryable();
         if (employeeId.HasValue) query = query.Where(n => n.EmployeeId == employeeId.Value);
-        var list = await query.ToListAsync(cancellationToken);
-        return list.OrderByDescending(n => n.CreatedAtUtc).Take(50).ToList();
+
+        return await query.ToPagedResultAsync(
+            q => q.OrderByDescending(n => n.CreatedAtUtc),
+            items => items.OrderByDescending(n => n.CreatedAtUtc),
+            db.Database.IsSqlServer(),
+            pageNumber,
+            pageSize,
+            cancellationToken);
     }
 
     public async Task AddRangeAsync(IEnumerable<NotificationLog> notifications, CancellationToken cancellationToken = default) =>
@@ -179,11 +272,21 @@ public sealed class NotificationRepository(ApplicationDbContext db) : INotificat
 
 public sealed class DocumentRepository(ApplicationDbContext db) : IDocumentRepository
 {
-    public async Task<IReadOnlyList<EmployeeDocument>> GetForEmployeeAsync(Guid employeeId, CancellationToken cancellationToken = default)
-    {
-        var list = await db.EmployeeDocuments.AsNoTracking().Where(d => d.EmployeeId == employeeId).ToListAsync(cancellationToken);
-        return list.OrderByDescending(d => d.UploadedAtUtc).ToList();
-    }
+    public async Task<PagedResult<EmployeeDocument>> GetPagedForEmployeeAsync(
+        Guid employeeId,
+        int pageNumber,
+        int pageSize,
+        CancellationToken cancellationToken = default) =>
+        await db.EmployeeDocuments
+            .AsNoTracking()
+            .Where(d => d.EmployeeId == employeeId)
+            .ToPagedResultAsync(
+                q => q.OrderByDescending(d => d.UploadedAtUtc),
+                items => items.OrderByDescending(d => d.UploadedAtUtc),
+                db.Database.IsSqlServer(),
+                pageNumber,
+                pageSize,
+                cancellationToken);
 
     public async Task<EmployeeDocument?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default) =>
         await db.EmployeeDocuments.FirstOrDefaultAsync(d => d.Id == id, cancellationToken);
@@ -203,6 +306,24 @@ public sealed class AssetRepository(ApplicationDbContext db) : IAssetRepository
         return await query.OrderBy(a => a.AssetTag).ToListAsync(cancellationToken);
     }
 
+    public async Task<PagedResult<CompanyAsset>> GetPagedAsync(
+        Guid? employeeId,
+        int pageNumber,
+        int pageSize,
+        CancellationToken cancellationToken = default)
+    {
+        var query = db.CompanyAssets.AsNoTracking().Include(a => a.AssignedEmployee).AsQueryable();
+        if (employeeId.HasValue) query = query.Where(a => a.AssignedEmployeeId == employeeId.Value);
+
+        return await query.ToPagedResultAsync(
+            q => q.OrderBy(a => a.AssetTag),
+            items => items.OrderBy(a => a.AssetTag, StringComparer.OrdinalIgnoreCase),
+            db.Database.IsSqlServer(),
+            pageNumber,
+            pageSize,
+            cancellationToken);
+    }
+
     public async Task<bool> ExistsByTagAsync(string assetTag, CancellationToken cancellationToken = default) =>
         await db.CompanyAssets.AnyAsync(a => a.AssetTag == assetTag.Trim().ToUpperInvariant(), cancellationToken);
 
@@ -217,4 +338,3 @@ public sealed class AssetRepository(ApplicationDbContext db) : IAssetRepository
         if (db.Entry(asset).State == EntityState.Detached) db.CompanyAssets.Update(asset);
     }
 }
-

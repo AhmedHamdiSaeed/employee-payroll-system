@@ -1,5 +1,6 @@
 using EmployeePayroll.Application.DTOs.Enterprise;
 using EmployeePayroll.Application.Interfaces;
+using EmployeePayroll.Domain.Common;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
@@ -17,13 +18,15 @@ public sealed class AdjustmentsController : ControllerBase
     }
 
     [HttpGet("api/employees/{employeeId:guid}/adjustments")]
-    [ProducesResponseType(typeof(IReadOnlyList<PayrollAdjustmentDto>), StatusCodes.Status200OK)]
-    public async Task<ActionResult<IReadOnlyList<PayrollAdjustmentDto>>> GetForEmployeePeriod(
+    [ProducesResponseType(typeof(PagedResult<PayrollAdjustmentDto>), StatusCodes.Status200OK)]
+    public async Task<ActionResult<PagedResult<PayrollAdjustmentDto>>> GetForEmployeePeriod(
         Guid employeeId,
         [FromQuery] string month,
-        CancellationToken cancellationToken)
+        [FromQuery] int pageNumber = 1,
+        [FromQuery] int pageSize = 20,
+        CancellationToken cancellationToken = default)
     {
-        var items = await _adjustmentService.GetForEmployeePeriodAsync(employeeId, month, cancellationToken);
+        var items = await _adjustmentService.GetForEmployeePeriodAsync(employeeId, month, pageNumber, pageSize, cancellationToken);
         return Ok(items);
     }
 

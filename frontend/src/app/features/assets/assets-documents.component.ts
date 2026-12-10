@@ -11,12 +11,13 @@ import { PageHelpTopic, TourStep } from '../../core/services/guided-tour.service
 import { I18nService } from '../../core/services/i18n.service';
 import { ToastService } from '../../core/services/toast.service';
 import { PageGuideBannerComponent } from '../../shared/components/page-guide-banner.component';
+import { PaginationBarComponent } from '../../shared/components/pagination-bar.component';
 import { todayIsoDate } from '../../shared/validators/employee.validators';
 
 @Component({
   selector: 'app-assets-documents',
   standalone: true,
-  imports: [CurrencyPipe, DatePipe, ReactiveFormsModule, PageGuideBannerComponent],
+  imports: [CurrencyPipe, DatePipe, ReactiveFormsModule, PageGuideBannerComponent, PaginationBarComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <main class="page-container">
@@ -81,6 +82,17 @@ import { todayIsoDate } from '../../shared/validators/employee.validators';
               }
             </tbody>
           </table>
+
+          <app-pagination-bar
+            [pageNumber]="assetsPage()"
+            [pageSize]="assetsSize()"
+            [totalCount]="assetsRes.value()?.totalCount ?? 0"
+            [totalPages]="assetsRes.value()?.totalPages ?? 0"
+            [hasPreviousPage]="assetsRes.value()?.hasPreviousPage ?? false"
+            [hasNextPage]="assetsRes.value()?.hasNextPage ?? false"
+            [itemCount]="assets().length"
+            (pageChange)="assetsPage.set($event)"
+            (pageSizeChange)="assetsSize.set($event); assetsPage.set(1)" />
         </section>
 
         <section class="card panel" data-tour-id="eosb-panel">
@@ -139,6 +151,17 @@ import { todayIsoDate } from '../../shared/validators/employee.validators';
               }
             </tbody>
           </table>
+
+          <app-pagination-bar
+            [pageNumber]="notifPage()"
+            [pageSize]="notifSize()"
+            [totalCount]="notifRes.value()?.totalCount ?? 0"
+            [totalPages]="notifRes.value()?.totalPages ?? 0"
+            [hasPreviousPage]="notifRes.value()?.hasPreviousPage ?? false"
+            [hasNextPage]="notifRes.value()?.hasNextPage ?? false"
+            [itemCount]="notifications().length"
+            (pageChange)="notifPage.set($event)"
+            (pageSizeChange)="notifSize.set($event); notifPage.set(1)" />
         }
       </section>
     </main>
@@ -167,6 +190,10 @@ export class AssetsDocumentsComponent {
   readonly i18n = inject(I18nService);
 
   readonly eosbResult = signal<EosbCalculation | null>(null);
+  readonly assetsPage = signal(1);
+  readonly assetsSize = signal(10);
+  readonly notifPage = signal(1);
+  readonly notifSize = signal(10);
 
   readonly employeesRes = rxResource({
     loader: () =>
@@ -174,12 +201,18 @@ export class AssetsDocumentsComponent {
         ? this.employeeApi.getEmployees({ pageNumber: 1, pageSize: 100 })
         : of({ items: [], pageNumber: 1, pageSize: 10, totalCount: 0, totalPages: 0, hasPreviousPage: false, hasNextPage: false })
   });
-  readonly assetsRes = rxResource({ loader: () => this.enterpriseApi.getAssets() });
-  readonly notifRes = rxResource({ loader: () => this.enterpriseApi.getNotifications() });
+  readonly assetsRes = rxResource({
+    request: () => ({ p: this.assetsPage(), s: this.assetsSize() }),
+    loader: ({ request }) => this.enterpriseApi.getAssets(request.p, request.s)
+  });
+  readonly notifRes = rxResource({
+    request: () => ({ p: this.notifPage(), s: this.notifSize() }),
+    loader: ({ request }) => this.enterpriseApi.getNotifications(request.p, request.s)
+  });
 
   readonly employees = computed(() => this.employeesRes.value()?.items ?? []);
-  readonly assets = computed(() => this.assetsRes.value() ?? []);
-  readonly notifications = computed(() => this.notifRes.value() ?? []);
+  readonly assets = computed(() => this.assetsRes.value()?.items ?? []);
+  readonly notifications = computed(() => this.notifRes.value()?.items ?? []);
 
   readonly assetForm = new FormGroup({
     assetTag: new FormControl('', { nonNullable: true, validators: [Validators.required] }),

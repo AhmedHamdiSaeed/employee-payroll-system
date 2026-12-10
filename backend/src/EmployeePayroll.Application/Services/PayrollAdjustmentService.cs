@@ -1,6 +1,7 @@
 using EmployeePayroll.Application.Common;
 using EmployeePayroll.Application.DTOs.Enterprise;
 using EmployeePayroll.Application.Interfaces;
+using EmployeePayroll.Domain.Common;
 using EmployeePayroll.Domain.Entities;
 using EmployeePayroll.Domain.Enums;
 using EmployeePayroll.Domain.Exceptions;
@@ -41,9 +42,11 @@ public sealed class PayrollAdjustmentService : IPayrollAdjustmentService
         _timeProvider = timeProvider ?? TimeProvider.System;
     }
 
-    public async Task<IReadOnlyList<PayrollAdjustmentDto>> GetForEmployeePeriodAsync(
+    public async Task<PagedResult<PayrollAdjustmentDto>> GetForEmployeePeriodAsync(
         Guid employeeId,
         string month,
+        int pageNumber = 1,
+        int pageSize = 20,
         CancellationToken cancellationToken = default)
     {
         if (!_currentUser.IsHr && _currentUser.EmployeeId != employeeId)
@@ -53,9 +56,14 @@ public sealed class PayrollAdjustmentService : IPayrollAdjustmentService
 
         var parsed = PayPeriodParser.ParseRequiredMonth(month);
         var payPeriod = $"{parsed.Year:D4}-{parsed.Month:D2}";
-        var items = await _adjustmentRepository.GetForEmployeePeriodAsync(employeeId, payPeriod, cancellationToken);
+        var paged = await _adjustmentRepository.GetPagedForEmployeePeriodAsync(
+            employeeId, payPeriod, pageNumber, pageSize, cancellationToken);
 
-        return items.Select(MapToDto).ToList();
+        return new PagedResult<PayrollAdjustmentDto>(
+            paged.Items.Select(MapToDto).ToList(),
+            paged.PageNumber,
+            paged.PageSize,
+            paged.TotalCount);
     }
 
     public async Task<PayrollAdjustmentDto> CreateAsync(

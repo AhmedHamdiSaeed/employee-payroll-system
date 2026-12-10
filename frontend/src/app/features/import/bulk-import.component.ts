@@ -18,11 +18,12 @@ import { I18nService } from '../../core/services/i18n.service';
 import { ImportSignalrService } from '../../core/services/import-signalr.service';
 import { ToastService } from '../../core/services/toast.service';
 import { PageGuideBannerComponent } from '../../shared/components/page-guide-banner.component';
+import { PaginationBarComponent } from '../../shared/components/pagination-bar.component';
 
 @Component({
   selector: 'app-bulk-import',
   standalone: true,
-  imports: [DatePipe, PageGuideBannerComponent],
+  imports: [DatePipe, PageGuideBannerComponent, PaginationBarComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <main class="page-container">
@@ -54,28 +55,8 @@ import { PageGuideBannerComponent } from '../../shared/components/page-guide-ban
           <button
             type="button"
             class="btn btn--ghost"
-            (click)="downloadTemplate(1)">
+            (click)="downloadTemplate()">
             {{ i18n.t('import.downloadTemplate') }}
-          </button>
-
-          <button
-            type="button"
-            class="btn btn--ghost"
-            [disabled]="downloadingSample()"
-            (click)="downloadTemplate(1000, false)">
-            @if (downloadingSample()) {
-              {{ i18n.t('common.loading') }}
-            } @else {
-              {{ i18n.t('import.downloadSample1000') }}
-            }
-          </button>
-
-          <button
-            type="button"
-            class="btn btn--ghost"
-            [disabled]="downloadingSample()"
-            (click)="downloadTemplate(1000, true)">
-            {{ i18n.t('import.downloadFullSeed') }}
           </button>
 
           <label
@@ -180,7 +161,7 @@ import { PageGuideBannerComponent } from '../../shared/components/page-guide-ban
                         class="btn btn--ghost btn--sm"
                         [disabled]="item.status === 'Queued' || item.status === 'Processing'"
                         (click)="downloadReport(item.id)">
-                        Download CSV
+                        {{ i18n.t('import.downloadReport') }}
                       </button>
                     </td>
                   </tr>
@@ -188,6 +169,17 @@ import { PageGuideBannerComponent } from '../../shared/components/page-guide-ban
               </tbody>
             </table>
           </div>
+
+          <app-pagination-bar
+            [pageNumber]="pageNumber()"
+            [pageSize]="pageSize()"
+            [totalCount]="historyData()?.totalCount ?? 0"
+            [totalPages]="historyData()?.totalPages ?? 0"
+            [hasPreviousPage]="historyData()?.hasPreviousPage ?? false"
+            [hasNextPage]="historyData()?.hasNextPage ?? false"
+            [itemCount]="history().length"
+            (pageChange)="pageNumber.set($event)"
+            (pageSizeChange)="pageSize.set($event); pageNumber.set(1)" />
         }
       </section>
     </main>
@@ -372,16 +364,19 @@ export class BulkImportComponent implements OnInit, OnDestroy {
 
   readonly selectedFile = signal<File | null>(null);
   readonly uploading = signal(false);
-  readonly downloadingSample = signal(false);
   readonly isDragging = signal(false);
+  readonly pageNumber = signal(1);
+  readonly pageSize = signal(10);
   readonly queuedBanner = signal<ImportBatch | null>(null);
   readonly activeProgress = signal(this.signalr.latestProgress());
 
   readonly historyResource = rxResource({
-    loader: () => this.api.getImportHistory()
+    request: () => ({ pageNumber: this.pageNumber(), pageSize: this.pageSize() }),
+    loader: ({ request }) => this.api.getImportHistory(request.pageNumber, request.pageSize)
   });
 
-  readonly history = computed(() => this.historyResource.value() ?? []);
+  readonly historyData = computed(() => this.historyResource.value());
+  readonly history = computed(() => this.historyData()?.items ?? []);
 
   readonly tourSteps: TourStep[] = [
     {
@@ -414,16 +409,16 @@ export class BulkImportComponent implements OnInit, OnDestroy {
     title: this.i18n.t('import.title'),
     tips: this.i18n.isRtl()
       ? [
-          'يحتوي ملف Excel على شريط إرشادات أصفر في الأعلى، وصف عناوين أزرق فاتح يميز الحقول الإلزامية بنجمة حمراء (*) وهي: الاسم الكامل، البريد الإلكتروني، المسمى الوظيفي، القسم، تاريخ التعيين، الراتب الأساسي، والحالة.',
-          'يمكنك تنزيل عينة جاهزة تضم 1000 موظف ببيانات واقعية لتجربة الاستيراد الكبير مباشرة دون كتابة بيانات من الصفر.',
+          'نزّل قالب Excel الشامل الفارغ الذي يضم صفحات لكافة عناصر النظام، مع شريط إرشادات أصفر وصف عناوين أزرق فاتح يميز الحقول الإلزامية بنجمة حمراء (*).',
+          'يتضمن القالب الفارغ صفحات للفروع والأقسام والمسميات الوظيفية والموظفين والعطلات والإجازات والسلف والأصول والوثائق والتسويات مع قوائم اختيار جاهزة.',
           'عند الرفع يتم التحقق من كافة الأعمدة تلقائياً (صحة البريد وعدم تكراره، صيغة التاريخ وعدم كونه في المستقبل، الراتب الموجب، مطابقة الفرع، وجود المدير، وصحة رقم الآيبان).',
-          'تُحفظ الصفوف السليمة حتى إذا وُجدت صفوف غير صالحة، وتعمل المعالجة في الخلفية مع إرسال إشعار فوري لك فور الانتهاء وتجهيز تقرير تفصيلي لكل صف.'
+          'تُحفظ الصفوف السليمة حتى إذا وُجدت صفوف غير صالحة، وتعمل المعالجة في الخلفية مع إرسال إشعار فوري لك فور الانتهاء وتجهيز تقرير نتائج Excel منسق لكل صف.'
         ]
       : [
-          'The formatted Excel template includes a yellow guidance banner at the top and a light-blue header row marking all required columns with a red asterisk (*): Full Name, Email, Job Title, Department, Hire Date, Base Monthly Salary, and Status.',
-          'You can download a ready-to-use 1,000-employee sample workbook to test large company onboarding right away.',
+          'Download the empty formatted Excel workbook containing sheets for every object in the system, with a yellow guidance banner and light-blue headers marking required columns with a red asterisk (*).',
+          'Each sheet covers a system area (Branches, Departments, Job Titles, Employees, Holidays, Leaves, Loans, Assets, Documents, Payroll Adjustments) and includes dropdown validations.',
           'On upload, every column is checked automatically (unique valid emails, non-future hire dates, positive salaries, matching branch names, existing manager emails, and valid bank account/IBAN formats).',
-          'Processing runs smoothly in the background while you continue working — you will receive a live completion notification right away, along with a downloadable row-by-row result report.'
+          'Processing runs smoothly in the background while you continue working — you will receive a live completion notification right away, along with a styled Excel result report.'
         ]
   }));
 
@@ -474,20 +469,10 @@ export class BulkImportComponent implements OnInit, OnDestroy {
     }
   }
 
-  downloadTemplate(sampleRows: number, multiSheet = false): void {
-    if (sampleRows > 1) {
-      this.downloadingSample.set(true);
-    }
-
+  downloadTemplate(): void {
     this.api
-      .downloadImportTemplate(sampleRows, 'xlsx', multiSheet)
-      .pipe(finalize(() => this.downloadingSample.set(false)))
-      .subscribe((blob) => {
-        const name = multiSheet
-          ? `payrollpro-full-seed-${sampleRows}.xlsx`
-          : (sampleRows > 1 ? `employees-sample-${sampleRows}.xlsx` : 'employees-import-template.xlsx');
-        this.saveBlob(blob, name);
-      });
+      .downloadImportTemplate()
+      .subscribe((blob) => this.saveBlob(blob, 'payrollpro-import-template.xlsx'));
   }
 
   uploadFile(): void {
@@ -503,13 +488,14 @@ export class BulkImportComponent implements OnInit, OnDestroy {
           this.queuedBanner.set(batch);
           this.toast.info(this.i18n.t('import.queuedTitle'), this.i18n.t('import.queuedDesc'));
           this.selectedFile.set(null);
+          this.pageNumber.set(1);
           this.historyResource.reload();
         }
       });
   }
 
   downloadReport(id: string): void {
-    this.api.downloadImportReport(id).subscribe((blob) => this.saveBlob(blob, `import-report-${id}.csv`));
+    this.api.downloadImportReport(id).subscribe((blob) => this.saveBlob(blob, `import-report-${id}.xlsx`));
   }
 
   private saveBlob(blob: Blob, name: string): void {

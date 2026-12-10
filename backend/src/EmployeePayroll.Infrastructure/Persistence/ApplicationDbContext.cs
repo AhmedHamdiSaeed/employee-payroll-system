@@ -1,3 +1,4 @@
+using EmployeePayroll.Domain.Common;
 using EmployeePayroll.Domain.Entities;
 using EmployeePayroll.Domain.Interfaces;
 using Microsoft.EntityFrameworkCore;
@@ -39,6 +40,18 @@ public sealed class ApplicationDbContext : DbContext, IUnitOfWork
 
     public override Task<int> SaveChangesAsync(CancellationToken cancellationToken = default)
     {
+        foreach (var empEntry in ChangeTracker.Entries<Employee>())
+        {
+            if (empEntry.State is EntityState.Added or EntityState.Modified)
+            {
+                empEntry.Entity.NormalizedSearchKey = SearchNormalizer.BuildEmployeeSearchKey(
+                    empEntry.Entity.FullName,
+                    empEntry.Entity.Email,
+                    empEntry.Entity.JobTitle,
+                    empEntry.Entity.Department);
+            }
+        }
+
         foreach (var entry in ChangeTracker.Entries<IConcurrencyAware>())
         {
             if (entry.State == EntityState.Added)

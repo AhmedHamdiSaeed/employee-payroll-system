@@ -29,6 +29,7 @@ public class Employee : IConcurrencyAware
     public string? BankName { get; set; }
     public string? Iban { get; set; }
     public string? BankAccountNumber { get; set; }
+    public string NormalizedSearchKey { get; set; } = string.Empty;
 
     public Branch? Branch { get; set; }
     public DepartmentEntity? DepartmentEntity { get; set; }

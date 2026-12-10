@@ -14,6 +14,7 @@ import { PageHelpTopic, TourStep } from '../../core/services/guided-tour.service
 import { I18nService } from '../../core/services/i18n.service';
 import { ToastService } from '../../core/services/toast.service';
 import { PageGuideBannerComponent } from '../../shared/components/page-guide-banner.component';
+import { PaginationBarComponent } from '../../shared/components/pagination-bar.component';
 
 type BracketFormGroup = FormGroup<{
   label: FormControl<string>;
@@ -24,7 +25,7 @@ type BracketFormGroup = FormGroup<{
 @Component({
   selector: 'app-settings-audit',
   standalone: true,
-  imports: [DatePipe, ReactiveFormsModule, PageGuideBannerComponent],
+  imports: [DatePipe, ReactiveFormsModule, PageGuideBannerComponent, PaginationBarComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <main class="page-container">
@@ -130,6 +131,17 @@ type BracketFormGroup = FormGroup<{
                 </tbody>
               </table>
             </div>
+
+            <app-pagination-bar
+              [pageNumber]="auditPage()"
+              [pageSize]="auditSize()"
+              [totalCount]="auditResource.value()?.totalCount ?? 0"
+              [totalPages]="auditResource.value()?.totalPages ?? 0"
+              [hasPreviousPage]="auditResource.value()?.hasPreviousPage ?? false"
+              [hasNextPage]="auditResource.value()?.hasNextPage ?? false"
+              [itemCount]="auditLogs().length"
+              (pageChange)="auditPage.set($event)"
+              (pageSizeChange)="auditSize.set($event); auditPage.set(1)" />
           }
         </section>
       </div>
@@ -252,6 +264,8 @@ export class SettingsAuditComponent {
 
   readonly saving = signal(false);
   readonly entityFilter = signal('');
+  readonly auditPage = signal(1);
+  readonly auditSize = signal(15);
 
   readonly form = new FormGroup({
     currency: new FormControl('USD', {
@@ -305,8 +319,8 @@ export class SettingsAuditComponent {
   });
 
   readonly auditResource = rxResource({
-    request: () => this.entityFilter(),
-    loader: ({ request }) => this.enterpriseApi.getAuditLogs(1, 20, request)
+    request: () => ({ filter: this.entityFilter(), p: this.auditPage(), s: this.auditSize() }),
+    loader: ({ request }) => this.enterpriseApi.getAuditLogs(request.p, request.s, request.filter)
   });
 
   readonly auditLogs = computed(() => this.auditResource.value()?.items ?? []);
@@ -348,6 +362,7 @@ export class SettingsAuditComponent {
 
   onEntityFilterChange(value: string): void {
     this.entityFilter.set(value);
+    this.auditPage.set(1);
   }
 
   saveSettings(): void {

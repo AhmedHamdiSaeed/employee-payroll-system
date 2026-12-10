@@ -52,7 +52,8 @@ docker compose down -v
   - **`Employee`:** Self-service access restricted strictly to own profile, own payslips, own leaves, and own loan/document records (`403 Forbidden` + Angular route guard redirect on cross-employee access).
 
 ### 2. Employee Management & Persistence (EF Core + SQL Server)
-- Full CRUD (`GET`, `GET /{id}`, `POST`, `PUT`, `DELETE`, `GET /departments`) with pagination (`pageNumber`, `pageSize`), search (`searchTerm` across name/email/job title), and filters (`department`, `status`).
+- Full CRUD (`GET`, `GET /{id}`, `POST`, `PUT`, `DELETE`, `GET /departments`) with server-side pagination (`pageNumber`, `pageSize`) across **all** system resources (employees, organization masters, org chart, holidays, leaves, loans, assets, documents, payroll runs, payslip snapshots, adjustments, imports, notifications, and audit logs).
+- **Resilient, Typo-Tolerant Search Filter:** Angular RxJS `debounceTime(350)` + whitespace normalization (`trim` + space collapse) + `distinctUntilChanged()` + `switchMap()` canceling stale in-flight requests, paired with indexed multi-layer backend search on `NormalizedSearchKey` (substring/prefix, consonant skeleton vowel-drop e.g. `ahmd` -> `Ahmed`, Soundex, and trigram/Levenshtein fallback).
 - Extensible compensation line items stored in dedicated child tables (`Allowances` with `IsTaxable` flag, `OtherDeductions`) mapped to `decimal(18,2)`.
 - Soft-delete (`DELETE /api/employees/{id}`) setting `IsDeleted = true`, `Status = Inactive`, and `DeletedAtUtc` with an EF Core global query filter and filtered unique SQL email index (`[IsDeleted] = 0`).
 - Server-side **FluentValidation** mirrored on Angular strongly-typed Reactive Forms (`FormGroup` + `FormArray`): required fields, max length `100`, valid email, non-future `HireDate`, and positive `BaseMonthlySalary`.
@@ -88,9 +89,9 @@ docker compose down -v
 
 ### 7. Enterprise HR & Payroll Suite (Specs 03–09)
 - **Bulk Excel/CSV Import, Hangfire & SignalR (`/import`, `/api/imports`, `/hubs/imports`):**
-  - Styled Excel `.xlsx` template (`ClosedXML`) featuring a pale yellow instruction banner (`#FFF9C4`), light-blue header row (`#D9E1F2`), **red asterisk (`*`)** rich-text indicators on required fields (`FullName *`, `Email *`, `JobTitle *`, `Department *`, `HireDate *`, `BaseMonthlySalary *`, `Status *`), optional fields (`Branch`, `ManagerEmail`, `BankName`, `Iban`, `BankAccountNumber`), and Excel dropdown lists backed by a `Lookups` sheet.
-  - Ready-to-use **1,000-employee realistic dataset** in [`samples/employees-sample-1000.xlsx`](samples/employees-sample-1000.xlsx) (also downloadable directly from `/import` or `GET /api/imports/template?sampleRows=1000`).
-  - Full column-by-column validation on `.xlsx`/`.csv` upload, executed asynchronously in the background via **Hangfire** (`202 Accepted` -> `Queued` -> `Processing` -> `Completed`) with **SignalR** real-time progress/completion notifications and downloadable per-row CSV reports.
+  - Empty styled all-objects Excel `.xlsx` workbook template (`ClosedXML`) downloadable from `/import` (`GET /api/imports/template`), featuring pale yellow instruction banners (`#FFF9C4`), light-blue header rows (`#D9E1F2`), **red asterisk (`*`)** indicators on required fields, and dropdown lists across **every** workbook tab (including `Lookups`).
+  - Ready-to-use **full-system 1,000-employee realistic seed workbook** kept in the repository at [`samples/payrollpro-full-seed-1000.xlsx`](samples/payrollpro-full-seed-1000.xlsx) (plus [`samples/employees-sample-1000.xlsx`](samples/employees-sample-1000.xlsx)), ready to upload on `/import`.
+  - Full column-by-column validation on `.xlsx`/`.csv` upload, executed asynchronously in the background via **Hangfire** (`202 Accepted` -> `Queued` -> `Processing` -> `Completed`) with **SignalR** real-time progress/completion notifications and styled multi-sheet Excel result reports (`import-report-{id}.xlsx`).
 - **Leave & Public Holidays (`/leaves`, `/api/holidays`, `/api/leaves`):** Holiday calendar plus `Annual` / `Sick` / `Unpaid` leave workflow; approving `Unpaid` leave auto-creates an `UnpaidLeave` payroll deduction (`(BaseMonthlySalary / 30) * DaysCount`).
 - **Organization Master & Hierarchy (`/organization`, `/api/organization`):** Managed `Branches`, `Departments`, and `JobTitles` plus reporting org chart (`ManagerId`).
 - **Employee Loans & Advances (`/loans`, `/api/loans`):** Active installment tracking (`min(MonthlyInstallment, RemainingBalance)`) deducted on monthly payslips and decremented atomically on run finalization.
@@ -198,13 +199,12 @@ To add permanent startup seed records for any module:
    ```
    *(If seeding locally without Docker, drop/recreate `EmployeePayrollDb` or add a conditional check for your new record key/tag so `SeedAsync` inserts missing items on an existing database.)*
 
-### 3. How to Seed the Full System or 1,000+ Employees via Excel (`/import`)
+### 3. How to Seed the Full System or Import Data via Excel (`/import`)
 1. Open the web app and sign in as **HR Admin** (`hr@payrollpro.local`) or **Payroll Clerk** (`clerk@payrollpro.local`), then navigate to **Import** (`/import`).
-2. Upload either:
-   - **[`samples/payrollpro-full-seed-1000.xlsx`](samples/payrollpro-full-seed-1000.xlsx)** *(All-in-one workbook containing styled sheets for `Branches`, `Departments`, `JobTitles`, `1,000 Employees`, `PublicHolidays`, `LeaveRequests`, `EmployeeLoans`, `CompanyAssets`, `EmployeeDocuments`, and `PayrollAdjustments`)*, OR
-   - **[`samples/employees-sample-1000.xlsx`](samples/employees-sample-1000.xlsx)** *(1,000 realistic employees workbook)*, OR click **Download Full System Workbook** / **Download Excel Template (.xlsx)** in the UI.
-3. On every sheet, required columns are highlighted in the light-blue header row with a **red asterisk (`*`)** below the pale-yellow instruction banner, and unique codes (`Branches.Code`, `Departments.Code`, `JobTitles.Code`, `CompanyAssets.AssetTag`, `Employees.Email`) are strictly validated (duplicate codes or concurrent race conflicts return `409 Conflict` / skip safely in reports).
-4. Uploads run asynchronously in the background via **Hangfire**, while **SignalR** pushes a completion alert to the top-bar notification bell icon and screen toast as soon as processing finishes. Inspect Hangfire jobs anytime at `/hangfire`.
+2. **Download Empty Multi-Sheet Template (`payrollpro-import-template.xlsx`):** Click **Download Excel Template (.xlsx)** on `/import` to get an empty, styled Excel workbook containing tabs for **every object in the system** (`Branches`, `Departments`, `JobTitles`, `Employees`, `PublicHolidays`, `LeaveRequests`, `EmployeeLoans`, `CompanyAssets`, `EmployeeDocuments`, `PayrollAdjustments`, plus `Lookups`) with the yellow instruction banner, light-blue headers, red `*` required fields, and Excel dropdown validations.
+3. **Seed All Modules with 1,000 Realistic Employees (`samples/payrollpro-full-seed-1000.xlsx`):** Upload **[`samples/payrollpro-full-seed-1000.xlsx`](samples/payrollpro-full-seed-1000.xlsx)** directly from this repository on `/import` *(or [`samples/employees-sample-1000.xlsx`](samples/employees-sample-1000.xlsx) for employees only)* to populate all 10 system modules + 1,000 realistic employees in one step.
+4. On every sheet, required columns are highlighted in the light-blue header row with a **red asterisk (`*`)** below the pale-yellow instruction banner, and unique codes (`Branches.Code`, `Departments.Code`, `JobTitles.Code`, `CompanyAssets.AssetTag`, `Employees.Email`) are strictly validated (duplicate codes or concurrent race conflicts return `409 Conflict` / are recorded safely in reports).
+5. Uploads run asynchronously in the background via **Hangfire**, **SignalR** pushes a completion alert to the top-bar notification bell icon and screen toast when processing finishes, and every completed batch produces a **styled multi-sheet Excel report (`import-report-{id}.xlsx`)** matching the same banner/header/color-coded format across every tab. Inspect Hangfire jobs anytime at `/hangfire`.
 
 ---
 
@@ -245,15 +245,15 @@ Frontend runs at `http://localhost:4200` and proxies `/api` & `/health` to `http
 cd backend
 dotnet test
 ```
-- **`EmployeePayroll.UnitTests` (40 tests):** Isolated tests for `Money`, `PayrollCalculator` (including loan installments & proration), `EosbCalculator`, `ImportService` (styled `.xlsx`, 1000-row multi-sheet dataset, multi-column validation, SignalR notification), FluentValidation rules, `EmployeeService`, and `AuthService`.
-- **`EmployeePayroll.IntegrationTests` (18 tests):** Full ASP.NET Core HTTP pipeline + SQLite EF Core + JWT RBAC + RFC 7807 `ProblemDetails` + unique code / concurrency `409 Conflict` checks + Swagger/OpenAPI + employee CRUD, payslips, Hangfire background Excel import, multi-sheet export, leaves, org, loans, WPS/notifications, documents/assets, two-step review, and EOSB.
+- **`EmployeePayroll.UnitTests` (50 tests):** Isolated tests for `Money`, `PayrollCalculator` (including loan installments & proration), `EosbCalculator`, `SearchNormalizer` (whitespace normalization, consonant skeletons, Soundex, trigram/Levenshtein ranking), `ImportService` (empty multi-sheet styled `.xlsx`, styled multi-sheet `.xlsx` result report, 1000-row multi-sheet dataset, multi-column validation, SignalR notification), FluentValidation rules, `EmployeeService`, and `AuthService`.
+- **`EmployeePayroll.IntegrationTests` (19 tests):** Full ASP.NET Core HTTP pipeline + SQLite EF Core + JWT RBAC + RFC 7807 `ProblemDetails` + unique code / concurrency `409 Conflict` checks + Swagger/OpenAPI + employee CRUD, typo/vowel-drop/whitespace search & cross-endpoint pagination, payslips, Hangfire background Excel import, styled `.xlsx` report verification, leaves, org, loans, WPS/notifications, documents/assets, two-step review, and EOSB.
 
 ### Frontend (`Jasmine` + `Karma` + `RouterTestingHarness`)
 ```bash
 cd frontend
 npx ng test --watch=false --browsers=ChromeHeadless
 ```
-- **28 tests total:** Unit tests for validators, `ToastService`, `AuthService`, `NotificationCenterService`, route guards, HTTP interceptors, `EnterpriseApiService`, `LoginComponent`, `EmployeeFormModalComponent`, and `PayslipViewComponent`, plus multi-component end-to-end routing/HTTP integration tests in `src/app/integration/payroll-flows.integration.spec.ts`.
+- **30 tests total:** Unit tests for validators, `ToastService`, `AuthService`, `NotificationCenterService`, route guards, HTTP interceptors, `EnterpriseApiService`, `LoginComponent`, `EmployeeDirectoryComponent` (RxJS debounce, normalization, deduplication, and `switchMap` cancellation), `EmployeeFormModalComponent`, and `PayslipViewComponent`, plus multi-component end-to-end routing/HTTP integration tests in `src/app/integration/payroll-flows.integration.spec.ts`.
 
 ---
 
