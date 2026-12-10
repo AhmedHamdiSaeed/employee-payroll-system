@@ -1,0 +1,12 @@
+**/.git
+**/.vs
+**/.idea
+**/.angular
+**/node_modules
+**/dist
+**/bin
+**/obj
+**/TestResults
+.env
+**/appsettings.Development.json
+

@@ -1,0 +1,220 @@
+<main class="page-container payslip-page">
+  <div class="payslip-actions no-print">
+    <div class="payslip-actions__left">
+      @if (authService.isHr()) {
+        <a routerLink="/employees" class="btn btn--ghost btn--sm">&larr; Back to Directory</a>
+      }
+      <h1>Monthly Payslip</h1>
+    </div>
+
+    <div class="payslip-actions__controls">
+      <label class="month-picker">
+        <span>Pay Period</span>
+        <input
+          type="month"
+          [value]="selectedMonth()"
+          (change)="onMonthChange($any($event.target).value)" />
+      </label>
+
+      @if (payslip()) {
+        <button type="button" class="btn btn--primary" (click)="printPayslip()">
+          Print / Save PDF
+        </button>
+      }
+    </div>
+  </div>
+
+  @if (payslipResource.isLoading()) {
+    <section class="card loading-state">
+      <span class="spinner" aria-hidden="true"></span>
+      <span>Calculating payslip for {{ selectedMonth() }}...</span>
+    </section>
+  } @else if (errorDetails()) {
+    @if (errorDetails(); as err) {
+      <section class="card rule-error-card" role="alert">
+        <span class="rule-error-card__badge">HTTP {{ err.status }}</span>
+        <h2>{{ err.title }}</h2>
+        <p>{{ err.detail }}</p>
+        @if (err.code) {
+          <code class="rule-error-card__code">Error code: {{ err.code }}</code>
+        }
+      </section>
+    }
+  } @else {
+    @if (payslip(); as slip) {
+    <article class="card payslip-sheet">
+      <header class="payslip-sheet__header">
+        <div>
+          <span class="payslip-tag">OFFICIAL PAY STATEMENT</span>
+          <h2>{{ slip.employeeName }}</h2>
+          <p class="payslip-meta">
+            {{ slip.jobTitle }} &bull; {{ slip.department }} &bull; {{ slip.employeeEmail }}
+          </p>
+        </div>
+        <dl class="payslip-period-box">
+          <div>
+            <dt>Pay Period</dt>
+            <dd class="mono">{{ slip.payPeriod }}</dd>
+          </div>
+          <div>
+            <dt>Hire Date</dt>
+            <dd>{{ slip.hireDate | date:'MMM d, y' }}</dd>
+          </div>
+          <div>
+            <dt>Currency</dt>
+            <dd>{{ slip.currency }}</dd>
+          </div>
+        </dl>
+      </header>
+
+      <section class="kpi-strip" aria-label="Pay summary">
+        <div class="kpi-box">
+          <span>Gross Salary</span>
+          <strong class="mono">{{ slip.grossSalary | currency:slip.currency:'symbol':'1.2-2' }}</strong>
+        </div>
+        <div class="kpi-box">
+          <span>Total Deductions</span>
+          <strong class="mono kpi-box--deduction">
+            &minus;{{ slip.totalDeductions | currency:slip.currency:'symbol':'1.2-2' }}
+          </strong>
+        </div>
+        <div class="kpi-box kpi-box--highlight">
+          <span>Net Take-Home Pay</span>
+          <strong class="mono">{{ slip.netSalary | currency:slip.currency:'symbol':'1.2-2' }}</strong>
+        </div>
+      </section>
+
+      <div class="payslip-columns">
+        <section class="breakdown-panel" aria-label="Earnings breakdown">
+          <h3>Earnings</h3>
+          <table class="line-table">
+            <tbody>
+              <tr>
+                <td>Base Monthly Salary</td>
+                <td class="num mono">{{ slip.baseMonthlySalary | currency:slip.currency:'symbol':'1.2-2' }}</td>
+              </tr>
+              @if (slip.allowances.length === 0) {
+                <tr>
+                  <td class="muted">Allowances</td>
+                  <td class="num mono muted">{{ 0 | currency:slip.currency:'symbol':'1.2-2' }}</td>
+                </tr>
+              } @else {
+                @for (item of slip.allowances; track item.name) {
+                  <tr>
+                    <td>
+                      {{ item.name }}
+                      @if (!item.isTaxable) {
+                        <span class="mini-pill">Non-Taxable</span>
+                      }
+                    </td>
+                    <td class="num mono">{{ item.amount | currency:slip.currency:'symbol':'1.2-2' }}</td>
+                  </tr>
+                }
+              }
+            </tbody>
+            <tfoot>
+              <tr>
+                <th>Gross Salary</th>
+                <th class="num mono">{{ slip.grossSalary | currency:slip.currency:'symbol':'1.2-2' }}</th>
+              </tr>
+            </tfoot>
+          </table>
+        </section>
+
+        <section class="breakdown-panel" aria-label="Deductions breakdown">
+          <h3>Deductions</h3>
+          <table class="line-table">
+            <tbody>
+              <tr>
+                <td>Progressive Income Tax</td>
+                <td class="num mono">{{ slip.incomeTax | currency:slip.currency:'symbol':'1.2-2' }}</td>
+              </tr>
+              <tr>
+                <td>
+                  Social Insurance ({{ slip.socialInsuranceRate | percent:'1.0-2' }} of Base)
+                  @if (slip.socialInsuranceCapApplied && slip.socialInsuranceCap !== null) {
+                    <span class="mini-pill mini-pill--cap">
+                      Capped at {{ slip.socialInsuranceCap | currency:slip.currency:'symbol':'1.2-2' }}
+                    </span>
+                  }
+                </td>
+                <td class="num mono">{{ slip.socialInsurance | currency:slip.currency:'symbol':'1.2-2' }}</td>
+              </tr>
+              @for (item of slip.otherDeductions; track item.name) {
+                <tr>
+                  <td>{{ item.name }}</td>
+                  <td class="num mono">{{ item.amount | currency:slip.currency:'symbol':'1.2-2' }}</td>
+                </tr>
+              }
+            </tbody>
+            <tfoot>
+              <tr>
+                <th>Total Deductions</th>
+                <th class="num mono">{{ slip.totalDeductions | currency:slip.currency:'symbol':'1.2-2' }}</th>
+              </tr>
+            </tfoot>
+          </table>
+        </section>
+      </div>
+
+      <section class="tax-tiers-section" aria-label="Progressive tax calculation breakdown">
+        <div class="tax-tiers-section__header">
+          <h3>Progressive Tax Bracket Schedule</h3>
+          <span class="mono">
+            Taxable Income: {{ slip.taxableIncome | currency:slip.currency:'symbol':'1.2-2' }}
+          </span>
+        </div>
+
+        <table class="tax-table">
+          <thead>
+            <tr>
+              <th>Bracket</th>
+              <th class="num">Rate</th>
+              <th class="num">Taxable Slice</th>
+              <th class="num">Tax Calculated</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (tier of slip.taxBreakdown; track tier.label) {
+              <tr>
+                <td>{{ tier.label }}</td>
+                <td class="num mono">{{ tier.rate | percent:'1.0-2' }}</td>
+                <td class="num mono">{{ tier.taxableAmountInBracket | currency:slip.currency:'symbol':'1.2-2' }}</td>
+                <td class="num mono">{{ tier.taxAmount | currency:slip.currency:'symbol':'1.2-2' }}</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </section>
+
+      @defer (on viewport) {
+        @if (composition(); as comp) {
+          <section class="composition-section" aria-label="Gross salary allocation">
+            <h3>Gross Pay Allocation</h3>
+            <div class="alloc-bar" role="img" aria-label="Gross pay allocation chart">
+              <div class="alloc-bar__seg alloc-bar__seg--net" [style.width.%]="comp.netPct"></div>
+              <div class="alloc-bar__seg alloc-bar__seg--tax" [style.width.%]="comp.taxPct"></div>
+              <div class="alloc-bar__seg alloc-bar__seg--ins" [style.width.%]="comp.insurancePct"></div>
+              <div class="alloc-bar__seg alloc-bar__seg--other" [style.width.%]="comp.otherPct"></div>
+            </div>
+            <div class="alloc-legend">
+              <span><i class="dot dot--net"></i>Net Pay ({{ comp.netPct.toFixed(1) }}%)</span>
+              <span><i class="dot dot--tax"></i>Income Tax ({{ comp.taxPct.toFixed(1) }}%)</span>
+              <span><i class="dot dot--ins"></i>Social Insurance ({{ comp.insurancePct.toFixed(1) }}%)</span>
+              <span><i class="dot dot--other"></i>Other Deductions ({{ comp.otherPct.toFixed(1) }}%)</span>
+            </div>
+          </section>
+        }
+      } @placeholder {
+        <div class="composition-placeholder">Loading pay distribution...</div>
+      }
+
+      <footer class="payslip-sheet__footer">
+        <span>Rounding Standard: {{ slip.roundingRule }}</span>
+        <span>Generated {{ slip.generatedAtUtc | date:'medium' }}</span>
+      </footer>
+    </article>
+    }
+  }
+</main>
+

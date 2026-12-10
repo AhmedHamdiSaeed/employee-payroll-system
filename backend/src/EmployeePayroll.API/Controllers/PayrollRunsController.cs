@@ -1,0 +1,75 @@
+using EmployeePayroll.Application.DTOs.Enterprise;
+using EmployeePayroll.Application.Interfaces;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+
+namespace EmployeePayroll.API.Controllers;
+
+[ApiController]
+[Route("api/payroll-runs")]
+[Authorize(Roles = "HR")]
+public sealed class PayrollRunsController : ControllerBase
+{
+    private readonly IPayrollRunService _payrollRunService;
+
+    public PayrollRunsController(IPayrollRunService payrollRunService)
+    {
+        _payrollRunService = payrollRunService;
+    }
+
+    [HttpGet]
+    [ProducesResponseType(typeof(IReadOnlyList<PayrollRunSummaryDto>), StatusCodes.Status200OK)]
+    public async Task<ActionResult<IReadOnlyList<PayrollRunSummaryDto>>> GetRuns(CancellationToken cancellationToken)
+    {
+        var runs = await _payrollRunService.GetAllAsync(cancellationToken);
+        return Ok(runs);
+    }
+
+    [HttpGet("{id:guid}")]
+    [ProducesResponseType(typeof(PayrollRunDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    public async Task<ActionResult<PayrollRunDto>> GetRunById(Guid id, CancellationToken cancellationToken)
+    {
+        var run = await _payrollRunService.GetByIdAsync(id, cancellationToken);
+        return Ok(run);
+    }
+
+    [HttpPost]
+    [ProducesResponseType(typeof(PayrollRunDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ValidationProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status422UnprocessableEntity)]
+    public async Task<ActionResult<PayrollRunDto>> CreateOrRecalculateDraft(
+        [FromBody] CreatePayrollRunRequest request,
+        CancellationToken cancellationToken)
+    {
+        var run = await _payrollRunService.CreateOrRecalculateDraftAsync(request, cancellationToken);
+        return Ok(run);
+    }
+
+    [HttpPost("{id:guid}/finalize")]
+    [ProducesResponseType(typeof(PayrollRunDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status422UnprocessableEntity)]
+    public async Task<ActionResult<PayrollRunDto>> FinalizeRun(Guid id, CancellationToken cancellationToken)
+    {
+        var run = await _payrollRunService.FinalizeAsync(id, cancellationToken);
+        return Ok(run);
+    }
+
+    [HttpPost("{id:guid}/mark-paid")]
+    [ProducesResponseType(typeof(PayrollRunDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status422UnprocessableEntity)]
+    public async Task<ActionResult<PayrollRunDto>> MarkPaid(Guid id, CancellationToken cancellationToken)
+    {
+        var run = await _payrollRunService.MarkPaidAsync(id, cancellationToken);
+        return Ok(run);
+    }
+
+    [HttpGet("{id:guid}/export-csv")]
+    [ProducesResponseType(typeof(FileContentResult), StatusCodes.Status200OK)]
+    public async Task<IActionResult> ExportCsv(Guid id, CancellationToken cancellationToken)
+    {
+        var (fileName, content) = await _payrollRunService.ExportCsvAsync(id, cancellationToken);
+        return File(content, "text/csv", fileName);
+    }
+}
+

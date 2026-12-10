@@ -1,0 +1,204 @@
+<main class="page-container">
+  <header class="page-header">
+    <div>
+      <h1>Employee Directory</h1>
+      <p>Manage employee compensation packages, status, and monthly payslips.</p>
+    </div>
+    <button type="button" class="btn btn--primary" (click)="openCreateModal()">
+      + Add Employee
+    </button>
+  </header>
+
+  <section class="toolbar card" aria-label="Search and filter employees">
+    <div class="toolbar__search field">
+      <label for="dir-search">Search</label>
+      <input
+        id="dir-search"
+        type="search"
+        [value]="searchInput()"
+        (input)="onSearchInput($any($event.target).value)"
+        placeholder="Search by name, email, or job title..." />
+    </div>
+
+    <div class="field">
+      <label for="dir-dept">Department</label>
+      <select
+        id="dir-dept"
+        [value]="department()"
+        (change)="onDepartmentChange($any($event.target).value)">
+        <option value="">All Departments</option>
+        @for (dept of departments(); track dept) {
+          <option [value]="dept">{{ dept }}</option>
+        }
+      </select>
+    </div>
+
+    <div class="field">
+      <label for="dir-status">Status</label>
+      <select
+        id="dir-status"
+        [value]="status()"
+        (change)="onStatusChange($any($event.target).value)">
+        <option value="">All Statuses</option>
+        <option value="Active">Active</option>
+        <option value="Inactive">Inactive</option>
+      </select>
+    </div>
+
+    <div class="field">
+      <label for="dir-page-size">Per page</label>
+      <select
+        id="dir-page-size"
+        [value]="pageSize()"
+        (change)="onPageSizeChange($any($event.target).value)">
+        <option value="8">8</option>
+        <option value="15">15</option>
+        <option value="25">25</option>
+      </select>
+    </div>
+
+    @if (searchTerm() || department() || status()) {
+      <button type="button" class="btn btn--ghost btn--sm toolbar__reset" (click)="clearFilters()">
+        Reset
+      </button>
+    }
+  </section>
+
+  <section class="card table-card" aria-label="Employee records">
+    @if (employeesResource.isLoading()) {
+      <div class="loading-state">
+        <span class="spinner" aria-hidden="true"></span>
+        <span>Loading employees...</span>
+      </div>
+    } @else if (employeesResource.error()) {
+      <div class="empty-state">
+        <h2>Could not load employees</h2>
+        <p>There was a problem reaching the server.</p>
+        <button type="button" class="btn btn--primary btn--sm" (click)="employeesResource.reload()">
+          Retry
+        </button>
+      </div>
+    } @else if (employees().length === 0) {
+      <div class="empty-state">
+        <h2>No matching employees</h2>
+        <p>Try adjusting your search or filter criteria.</p>
+        <button type="button" class="btn btn--ghost btn--sm" (click)="clearFilters()">
+          Clear filters
+        </button>
+      </div>
+    } @else {
+      <div class="table-scroll">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Employee</th>
+              <th>Role &amp; Department</th>
+              <th>Hire Date</th>
+              <th class="num">Base Salary</th>
+              <th class="num">Allowances</th>
+              <th>Status</th>
+              <th class="actions-col">Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (emp of employees(); track emp.id) {
+              <tr>
+                <td>
+                  <div class="emp-cell">
+                    <strong>{{ emp.fullName }}</strong>
+                    <span>{{ emp.email }}</span>
+                  </div>
+                </td>
+                <td>
+                  <div class="emp-cell">
+                    <strong>{{ emp.jobTitle }}</strong>
+                    <span>{{ emp.department }}</span>
+                  </div>
+                </td>
+                <td>{{ emp.hireDate | date:'MMM d, y' }}</td>
+                <td class="num mono">{{ emp.baseMonthlySalary | currency:'USD':'symbol':'1.2-2' }}</td>
+                <td class="num mono">
+                  @if (sumAllowances(emp) > 0) {
+                    +{{ sumAllowances(emp) | currency:'USD':'symbol':'1.2-2' }}
+                  } @else {
+                    <span class="muted">&mdash;</span>
+                  }
+                </td>
+                <td>
+                  <app-status-badge [status]="emp.status" />
+                </td>
+                <td class="actions-col">
+                  <div class="row-actions">
+                    <a
+                      [routerLink]="['/employees', emp.id, 'payslip']"
+                      class="btn btn--accent-outline btn--sm">
+                      Payslip
+                    </a>
+                    <button
+                      type="button"
+                      class="btn btn--ghost btn--sm"
+                      (click)="openEditModal(emp)">
+                      Edit
+                    </button>
+                    <button
+                      type="button"
+                      class="btn btn--danger-ghost btn--sm"
+                      (click)="promptDelete(emp)">
+                      Archive
+                    </button>
+                  </div>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+
+      <footer class="pagination">
+        <p class="pagination__meta">
+          Showing <strong>{{ employees().length }}</strong> of <strong>{{ totalCount() }}</strong> employees
+          (Page {{ pageNumber() }} of {{ totalPages() || 1 }})
+        </p>
+
+        <div class="pagination__controls">
+          <button
+            type="button"
+            class="btn btn--ghost btn--sm"
+            [disabled]="!pagedData()?.hasPreviousPage"
+            (click)="goToPage(pageNumber() - 1)">
+            Previous
+          </button>
+          <button
+            type="button"
+            class="btn btn--ghost btn--sm"
+            [disabled]="!pagedData()?.hasNextPage"
+            (click)="goToPage(pageNumber() + 1)">
+            Next
+          </button>
+        </div>
+      </footer>
+    }
+  </section>
+</main>
+
+@if (modalOpen()) {
+  @defer {
+    <app-employee-form-modal
+      [employee]="editingEmployee()"
+      (saved)="onEmployeeSaved()"
+      (closed)="closeModal()" />
+  }
+}
+
+@if (deletingEmployee(); as target) {
+  @defer {
+    <app-confirm-dialog
+      title="Archive Employee"
+      [message]="'Archive ' + target.fullName + '? They will be marked inactive and removed from the active directory.'"
+      confirmLabel="Archive Employee"
+      [busy]="deletingBusy()"
+      (confirmed)="confirmDelete()"
+      (cancelled)="cancelDelete()" />
+  }
+}
+

@@ -1,0 +1,28 @@
+using EmployeePayroll.Domain.Entities;
+using EmployeePayroll.Domain.Interfaces;
+using Microsoft.EntityFrameworkCore;
+
+namespace EmployeePayroll.Infrastructure.Persistence;
+
+public sealed class ApplicationDbContext : DbContext, IUnitOfWork
+{
+    public ApplicationDbContext(DbContextOptions<ApplicationDbContext> options) : base(options)
+    {
+    }
+
+    public DbSet<Employee> Employees => Set<Employee>();
+    public DbSet<Allowance> Allowances => Set<Allowance>();
+    public DbSet<OtherDeduction> OtherDeductions => Set<OtherDeduction>();
+    public DbSet<AppUser> Users => Set<AppUser>();
+    public DbSet<PayrollAdjustment> PayrollAdjustments => Set<PayrollAdjustment>();
+    public DbSet<PayrollRun> PayrollRuns => Set<PayrollRun>();
+    public DbSet<PayslipSnapshot> PayslipSnapshots => Set<PayslipSnapshot>();
+    public DbSet<PayrollConfiguration> PayrollConfigurations => Set<PayrollConfiguration>();
+    public DbSet<AuditLog> AuditLogs => Set<AuditLog>();
+
+    protected override void OnModelCreating(ModelBuilder modelBuilder)
+    {
+        base.OnModelCreating(modelBuilder);
+        modelBuilder.ApplyConfigurationsFromAssembly(typeof(ApplicationDbContext).Assembly);
+    }
+}

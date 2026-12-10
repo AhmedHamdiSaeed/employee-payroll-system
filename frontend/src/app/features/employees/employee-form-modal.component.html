@@ -1,0 +1,274 @@
+<div class="modal-backdrop" (click)="closed.emit()">
+  <div
+    class="modal modal--lg"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="employee-modal-title"
+    (click)="$event.stopPropagation()">
+    <header class="modal__header">
+      <div>
+        <h2 id="employee-modal-title">
+          @if (isEditMode()) { {{ i18n.t('empForm.editTitle') }} } @else { {{ i18n.t('empForm.createTitle') }} }
+        </h2>
+        <p class="modal__subtitle">{{ i18n.t('empForm.subtitle') }}</p>
+      </div>
+      <button type="button" class="btn-icon" (click)="closed.emit()" aria-label="Close modal">
+        &times;
+      </button>
+    </header>
+
+    <form [formGroup]="form" (ngSubmit)="submit()" novalidate class="modal__body employee-form">
+      @if (serverErrors().length > 0) {
+        <div class="alert alert--danger" role="alert">
+          <ul class="error-list">
+            @for (msg of serverErrors(); track msg) {
+              <li>{{ msg }}</li>
+            }
+          </ul>
+        </div>
+      }
+
+      <div class="form-grid">
+        <div class="field">
+          <label for="emp-fullName">{{ i18n.t('empForm.fullName') }}</label>
+          <input
+            id="emp-fullName"
+            type="text"
+            formControlName="fullName"
+            maxlength="100"
+            placeholder="e.g., Maya Lin"
+            [class.is-invalid]="form.controls.fullName.touched && form.controls.fullName.invalid" />
+          @if (form.controls.fullName.touched && form.controls.fullName.errors; as e) {
+            <small class="field__error">
+              @if (e['required']) { Full name is required. }
+              @else if (e['maxlength']) { Maximum 100 characters allowed. }
+            </small>
+          }
+        </div>
+
+        <div class="field">
+          <label for="emp-email">{{ i18n.t('empForm.email') }}</label>
+          <input
+            id="emp-email"
+            type="email"
+            formControlName="email"
+            placeholder="name@company.com"
+            [class.is-invalid]="form.controls.email.touched && form.controls.email.invalid" />
+          @if (form.controls.email.touched && form.controls.email.errors; as e) {
+            <small class="field__error">
+              @if (e['required']) { Email is required. }
+              @else if (e['email']) { Enter a valid email address. }
+              @else if (e['maxlength']) { Maximum 256 characters allowed. }
+            </small>
+          }
+        </div>
+
+        <div class="field">
+          <label for="emp-jobTitle">{{ i18n.t('empForm.jobTitle') }}</label>
+          <input
+            id="emp-jobTitle"
+            type="text"
+            formControlName="jobTitle"
+            maxlength="100"
+            placeholder="e.g., Senior Engineer"
+            [class.is-invalid]="form.controls.jobTitle.touched && form.controls.jobTitle.invalid" />
+          @if (form.controls.jobTitle.touched && form.controls.jobTitle.errors; as e) {
+            <small class="field__error">
+              @if (e['required']) { Job title is required. }
+              @else if (e['maxlength']) { Maximum 100 characters allowed. }
+            </small>
+          }
+        </div>
+
+        <div class="field">
+          <label for="emp-department">{{ i18n.t('empForm.department') }}</label>
+          <input
+            id="emp-department"
+            type="text"
+            formControlName="department"
+            maxlength="100"
+            placeholder="e.g., Engineering"
+            [class.is-invalid]="form.controls.department.touched && form.controls.department.invalid" />
+          @if (form.controls.department.touched && form.controls.department.errors; as e) {
+            <small class="field__error">
+              @if (e['required']) { Department is required. }
+              @else if (e['maxlength']) { Maximum 100 characters allowed. }
+            </small>
+          }
+        </div>
+
+        <div class="field">
+          <label for="emp-hireDate">{{ i18n.t('empForm.hireDate') }}</label>
+          <input
+            id="emp-hireDate"
+            type="date"
+            formControlName="hireDate"
+            [max]="maxHireDate"
+            [class.is-invalid]="form.controls.hireDate.touched && form.controls.hireDate.invalid" />
+          @if (form.controls.hireDate.touched && form.controls.hireDate.errors; as e) {
+            <small class="field__error">
+              @if (e['required']) { Hire date is required. }
+              @else if (e['futureDate']) { Hire date cannot be in the future. }
+            </small>
+          }
+        </div>
+
+        <div class="field">
+          <label for="emp-salary">{{ i18n.t('empForm.salary') }}</label>
+          <input
+            id="emp-salary"
+            type="number"
+            step="0.01"
+            min="0.01"
+            formControlName="baseMonthlySalary"
+            [class.is-invalid]="form.controls.baseMonthlySalary.touched && form.controls.baseMonthlySalary.invalid" />
+          @if (form.controls.baseMonthlySalary.touched && form.controls.baseMonthlySalary.errors; as e) {
+            <small class="field__error">
+              @if (e['required']) { Base salary is required. }
+              @else if (e['nonPositive']) { Salary must be greater than zero. }
+            </small>
+          }
+        </div>
+
+        <div class="field">
+          <label for="emp-status">{{ i18n.t('empForm.status') }}</label>
+          <select id="emp-status" formControlName="status">
+            <option value="Active">{{ i18n.t('common.active') }}</option>
+            <option value="Inactive">{{ i18n.t('common.inactive') }}</option>
+          </select>
+        </div>
+      </div>
+
+      @if (!isEditMode()) {
+        <section class="provision-box">
+          <label class="checkbox-inline">
+            <input
+              type="checkbox"
+              formControlName="createLoginAccount"
+              (change)="onProvisionLoginToggle($any($event.target).checked)" />
+            <span><strong>{{ i18n.t('empForm.provisionLogin') }}</strong></span>
+          </label>
+
+          @if (form.controls.createLoginAccount.value) {
+            <div class="field" style="margin-top: 0.75rem;">
+              <label for="emp-initialPw">{{ i18n.t('empForm.initialPassword') }}</label>
+              <input
+                id="emp-initialPw"
+                type="password"
+                formControlName="initialPassword"
+                placeholder="Min 8 characters"
+                [class.is-invalid]="form.controls.initialPassword.touched && form.controls.initialPassword.invalid" />
+            </div>
+          }
+        </section>
+      }
+
+      <section class="line-items-section" aria-label="Monthly Allowances">
+        <div class="line-items-section__header">
+          <div>
+            <h3>{{ i18n.t('empForm.allowances') }}</h3>
+            <p>{{ i18n.t('empForm.allowancesHint') }}</p>
+          </div>
+          <button type="button" class="btn btn--ghost btn--sm" (click)="addAllowance()">
+            {{ i18n.t('empForm.addAllowance') }}
+          </button>
+        </div>
+
+        <div formArrayName="allowances" class="line-items-list">
+          @if (form.controls.allowances.controls.length === 0) {
+            <p class="empty-hint">—</p>
+          }
+          @for (group of form.controls.allowances.controls; track $index) {
+            <div [formGroupName]="$index" class="line-item-row line-item-row--allowance">
+              <div class="field">
+                <input
+                  type="text"
+                  formControlName="name"
+                  maxlength="100"
+                  placeholder="Allowance name (e.g., Housing)"
+                  aria-label="Allowance name" />
+              </div>
+              <div class="field">
+                <input
+                  type="number"
+                  step="0.01"
+                  min="0.01"
+                  formControlName="amount"
+                  placeholder="Amount"
+                  aria-label="Allowance amount" />
+              </div>
+              <label class="checkbox-inline">
+                <input type="checkbox" formControlName="isTaxable" />
+                <span>{{ i18n.t('empForm.taxable') }}</span>
+              </label>
+              <button
+                type="button"
+                class="btn-icon btn-icon--danger"
+                (click)="removeAllowance($index)"
+                aria-label="Remove allowance">
+                &times;
+              </button>
+            </div>
+          }
+        </div>
+      </section>
+
+      <section class="line-items-section" aria-label="Other Monthly Deductions">
+        <div class="line-items-section__header">
+          <div>
+            <h3>{{ i18n.t('empForm.deductions') }}</h3>
+            <p>{{ i18n.t('empForm.deductionsHint') }}</p>
+          </div>
+          <button type="button" class="btn btn--ghost btn--sm" (click)="addDeduction()">
+            {{ i18n.t('empForm.addDeduction') }}
+          </button>
+        </div>
+
+        <div formArrayName="otherDeductions" class="line-items-list">
+          @if (form.controls.otherDeductions.controls.length === 0) {
+            <p class="empty-hint">—</p>
+          }
+          @for (group of form.controls.otherDeductions.controls; track $index) {
+            <div [formGroupName]="$index" class="line-item-row line-item-row--deduction">
+              <div class="field">
+                <input
+                  type="text"
+                  formControlName="name"
+                  maxlength="100"
+                  placeholder="Deduction name (e.g., Health Plan)"
+                  aria-label="Deduction name" />
+              </div>
+              <div class="field">
+                <input
+                  type="number"
+                  step="0.01"
+                  min="0.01"
+                  formControlName="amount"
+                  placeholder="Amount"
+                  aria-label="Deduction amount" />
+              </div>
+              <button
+                type="button"
+                class="btn-icon btn-icon--danger"
+                (click)="removeDeduction($index)"
+                aria-label="Remove deduction">
+                &times;
+              </button>
+            </div>
+          }
+        </div>
+      </section>
+
+      <footer class="modal__footer modal__footer--sticky">
+        <button type="button" class="btn btn--ghost" [disabled]="saving()" (click)="closed.emit()">
+          {{ i18n.t('common.cancel') }}
+        </button>
+        <button type="submit" class="btn btn--primary" [disabled]="saving()">
+          @if (saving()) { {{ i18n.t('common.saving') }} }
+          @else if (isEditMode()) { {{ i18n.t('empForm.saveChanges') }} }
+          @else { {{ i18n.t('empForm.createBtn') }} }
+        </button>
+      </footer>
+    </form>
+  </div>
+</div>
