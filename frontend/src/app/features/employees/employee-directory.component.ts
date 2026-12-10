@@ -59,8 +59,8 @@ export class EmployeeDirectoryComponent {
       targetId: 'dir-add-btn',
       titleKey: 'dir.addEmployee',
       descriptionKey: 'empForm.subtitle',
-      fallbackTitle: 'Onboard New Employees',
-      fallbackDescription: 'Create employees with base salary, allowances, deductions, and optional self-service login credentials.'
+      fallbackTitle: 'Add New Employees',
+      fallbackDescription: 'Create employee profiles with base salary, allowances, deductions, and optional portal login credentials.'
     },
     {
       targetId: 'dir-filters',
@@ -91,12 +91,12 @@ export class EmployeeDirectoryComponent {
       ? [
           'استخدم شريط البحث والتصفية للعثور بسرعة على الموظفين حسب الاسم أو البريد أو القسم.',
           'عند إضافة موظف جديد يمكنك تفعيل خيار إنشاء حساب دخول ذاتي لإصدار كلمة مرور له.',
-          'أرشفة الموظف تحوله إلى حالة غير نشط دون حذف سجله المالي التاريخي.'
+          'أرشفة الموظف تحوله إلى حالة غير نشط مع الاحتفاظ بسجل رواتبه السابقة.'
         ]
       : [
           'Use search and department/status filters to locate employee records quickly.',
-          'When onboarding a new employee, toggle login provisioning to create their Employee portal account.',
-          'Archiving an employee sets them Inactive while preserving historical payroll snapshots.'
+          'When adding a new employee, turn on portal login creation to set up their self-service account.',
+          'Archiving an employee marks them Inactive while keeping their past payroll history.'
         ]
   }));
 

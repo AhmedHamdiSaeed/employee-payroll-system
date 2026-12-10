@@ -152,21 +152,29 @@ export class OrganizationComponent {
       targetId: 'org-masters',
       titleKey: 'org.title',
       descriptionKey: 'org.guideDesc',
-      fallbackTitle: 'Master Org Entities',
-      fallbackDescription: 'Maintain standardized Branches, Departments with cost centers, and Job Titles.'
+      fallbackTitle: 'Company Structure Setup',
+      fallbackDescription: 'Maintain standardized Branches, Departments with cost centers, and Job Titles across your company.'
     },
     {
       targetId: 'org-chart',
       titleKey: 'org.subtitle',
       descriptionKey: 'org.guideDesc',
-      fallbackTitle: 'Org Hierarchy',
-      fallbackDescription: 'Inspect active workforce reporting structure.'
+      fallbackTitle: 'Reporting Hierarchy',
+      fallbackDescription: 'View managers and direct reporting lines across active teams.'
     }
   ];
 
   readonly helpTopic = computed<PageHelpTopic>(() => ({
     title: this.i18n.t('org.title'),
-    tips: ['Branches, Departments, and Job Titles use unique short codes.', 'Active employees appear in the Org Chart below.']
+    tips: this.i18n.isRtl()
+      ? [
+          'تستخدم الفروع والأقسام والمسميات الوظيفية رموزاً قصيرة موحدة لتنظيم العمل.',
+          'يعرض مخطط الهيكل التنظيمي الموظفين النشطين وتسلسل المديرين المباشرين.'
+        ]
+      : [
+          'Branches, Departments, and Job Titles use unique short codes for easy organization.',
+          'The reporting chart below displays active employees under their direct managers.'
+        ]
   }));
 
   addBranch(): void {

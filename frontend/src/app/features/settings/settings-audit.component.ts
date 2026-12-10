@@ -271,15 +271,15 @@ export class SettingsAuditComponent {
       targetId: 'settings-form',
       titleKey: 'settings.taxBrackets',
       descriptionKey: 'settings.guideDesc',
-      fallbackTitle: 'Dynamic Payroll Rules',
-      fallbackDescription: 'Update currency, social insurance rate/cap, and progressive tax tiers without restarting.'
+      fallbackTitle: 'Payroll Rules & Rates',
+      fallbackDescription: 'Update currency, social insurance rates and caps, and tax brackets anytime.'
     },
     {
       targetId: 'settings-audit',
       titleKey: 'settings.auditTitle',
       descriptionKey: 'settings.subtitle',
-      fallbackTitle: 'Audit Trail',
-      fallbackDescription: 'Inspect who modified salaries, finalized runs, or changed configuration.'
+      fallbackTitle: 'Activity Log',
+      fallbackDescription: 'See who updated employee salaries, approved payroll runs, or adjusted rules.'
     }
   ];
 
@@ -288,11 +288,11 @@ export class SettingsAuditComponent {
     tips: this.i18n.isRtl()
       ? [
           'ترك حقل الحد الأعلى فارغاً في الشريحة الأخيرة يجعلها مفتوحة لأعلى دخل.',
-          'يسجل سجل التدقيق جميع عمليات الإنشاء والتعديل والاعتماد وتغيير كلمات المرور.'
+          'يسجل سجل العمليات جميع التعديلات على الرواتب والمسيرات وإعدادات النظام.'
         ]
       : [
-          'Leave the upper bound empty on your highest tax bracket to make it unbounded.',
-          'Every employee, run, adjustment, and settings change is recorded in the Audit Trail.'
+          'Leave the upper limit blank on your top tax bracket so it applies to all higher earnings.',
+          'Every change to employee records, payroll runs, or rules is recorded in the Activity Log.'
         ]
   }));
 

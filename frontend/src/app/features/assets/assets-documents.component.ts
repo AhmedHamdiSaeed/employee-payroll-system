@@ -194,13 +194,21 @@ export class AssetsDocumentsComponent {
   });
 
   readonly tourSteps: TourStep[] = [
-    { targetId: 'assets-panel', titleKey: 'assets.title', descriptionKey: 'assets.guideDesc', fallbackTitle: 'Assets Tracking', fallbackDescription: 'Assign company hardware and automatically reclaim assets when offboarding.' },
-    { targetId: 'eosb-panel', titleKey: 'assets.guideTitle', descriptionKey: 'assets.subtitle', fallbackTitle: 'EOSB Gratuity Calculator', fallbackDescription: 'Compute statutory end-of-service benefits by tenure and separation reason.' }
+    { targetId: 'assets-panel', titleKey: 'assets.title', descriptionKey: 'assets.guideDesc', fallbackTitle: 'Company Equipment & Assets', fallbackDescription: 'Assign company devices to staff and automatically return them to inventory when an employee leaves.' },
+    { targetId: 'eosb-panel', titleKey: 'assets.guideTitle', descriptionKey: 'assets.subtitle', fallbackTitle: 'End-of-Service Gratuity', fallbackDescription: 'Calculate end-of-service benefits based on years of service and separation reason.' }
   ];
 
   readonly helpTopic = computed<PageHelpTopic>(() => ({
     title: this.i18n.t('assets.title'),
-    tips: ['Archiving an employee automatically returns their assigned assets to Available.', 'EOSB pays 0.5 month/yr for years 1-5 and 1.0 month/yr beyond 5 years.']
+    tips: this.i18n.isRtl()
+      ? [
+          'عند أرشفة ملف الموظف تعود جميع الأصول المسلمة له إلى حالة متاح تلقائياً.',
+          'تُحتسب مكافأة نهاية الخدمة بنصف راتب عن كل سنة في أول 5 سنوات وراتب كامل لما بعد ذلك.'
+        ]
+      : [
+          'Archiving an employee automatically returns their assigned equipment to Available inventory.',
+          'End-of-service gratuity accrues at 0.5 month per year for the first 5 years and 1.0 month per year thereafter.'
+        ]
   }));
 
   addAsset(): void {

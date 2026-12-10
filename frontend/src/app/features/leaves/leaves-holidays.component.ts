@@ -221,24 +221,29 @@ export class LeavesHolidaysComponent {
       targetId: 'leaves-submit',
       titleKey: 'leaves.requestsTitle',
       descriptionKey: 'leaves.guideDesc',
-      fallbackTitle: 'Leave Requests & Payroll Sync',
-      fallbackDescription: 'Submit Annual, Sick, or Unpaid leave. Approved unpaid leave automatically creates a monthly payroll deduction.'
+      fallbackTitle: 'Leave Requests & Payroll Deduction',
+      fallbackDescription: 'Submit Annual, Sick, or Unpaid leave. Approving Unpaid leave automatically deducts the unpaid days from that month’s payroll.'
     },
     {
       targetId: 'leaves-holidays',
       titleKey: 'leaves.holidaysTitle',
       descriptionKey: 'leaves.subtitle',
       fallbackTitle: 'Company Holidays',
-      fallbackDescription: 'View and maintain official company holidays.'
+      fallbackDescription: 'View and manage official company public holidays.'
     }
   ];
 
   readonly helpTopic = computed<PageHelpTopic>(() => ({
     title: this.i18n.t('leaves.title'),
-    tips: [
-      'Unpaid leave deductions use BaseMonthlySalary / 30 * DaysCount rounded AwayFromZero.',
-      'Department Managers and HR can approve or reject Pending requests.'
-    ]
+    tips: this.i18n.isRtl()
+      ? [
+          'تُحتسب إجازة دون راتب بقسمة الراتب الأساسي على 30 مضروباً في عدد أيام الإجازة.',
+          'يمكن لمدير القسم والموارد البشرية اعتماد أو رفض الطلبات المعلقة بنقرة واحدة.'
+        ]
+      : [
+          'Approved unpaid leave automatically deducts (Base Salary ÷ 30) × leave days in that month.',
+          'Department Managers and HR can approve or decline Pending requests directly from the table.'
+        ]
   }));
 
   submitLeave(): void {

@@ -145,13 +145,21 @@ export class LoansComponent {
       titleKey: 'loans.title',
       descriptionKey: 'loans.guideDesc',
       fallbackTitle: 'Loan Balances & Installments',
-      fallbackDescription: 'Track principal, monthly deduction, and remaining balance. Balances decrement automatically when payroll runs finalize.'
+      fallbackDescription: 'Track loan amount, monthly deduction, and remaining balance. Balances update automatically when the monthly payroll is finalized.'
     }
   ];
 
   readonly helpTopic = computed<PageHelpTopic>(() => ({
     title: this.i18n.t('loans.title'),
-    tips: ['Monthly installment is deducted automatically on payslips starting from StartPayPeriod.', 'Finalizing a Payroll Run updates RemainingBalance atomically.']
+    tips: this.i18n.isRtl()
+      ? [
+          'يُخصم القسط الشهري تلقائياً من قسيمة راتب الموظف بدءاً من شهر البداية المحدد.',
+          'عند اعتماد مسير الرواتب الشهري ينخفض الرصيد المتبقي تلقائياً حتى السداد الكامل.'
+        ]
+      : [
+          'Each monthly installment is deducted automatically on the employee’s payslip starting from the chosen start month.',
+          'Approving a monthly payroll run automatically subtracts paid installments from the remaining balance.'
+        ]
   }));
 
   createLoan(): void {

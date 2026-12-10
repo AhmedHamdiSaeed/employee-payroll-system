@@ -35,9 +35,9 @@ import { PageGuideBannerComponent } from '../../shared/components/page-guide-ban
         <span class="rt-pill" [class.rt-pill--online]="signalr.connected()">
           <span class="rt-dot"></span>
           @if (signalr.connected()) {
-            {{ i18n.isRtl() ? 'SignalR متصل لحظياً' : 'SignalR Live Connected' }}
+            {{ i18n.isRtl() ? 'الإشعارات الفورية مفعلة' : 'Live Notifications Active' }}
           } @else {
-            {{ i18n.isRtl() ? 'جاري الاتصال بـ SignalR...' : 'SignalR Connecting...' }}
+            {{ i18n.isRtl() ? 'جاري الاتصال بالإشعارات...' : 'Connecting to Notifications...' }}
           }
         </span>
       </header>
@@ -75,7 +75,7 @@ import { PageGuideBannerComponent } from '../../shared/components/page-guide-ban
               type="file"
               accept=".xlsx,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv"
               (change)="onFileSelected($event)" />
-            <span>{{ selectedFile()?.name ?? (i18n.isRtl() ? 'اختر ملف .xlsx أو .csv...' : 'Choose .xlsx or .csv file...') }}</span>
+            <span>{{ selectedFile()?.name ?? (i18n.isRtl() ? 'اختر ملف Excel أو CSV...' : 'Choose Excel (.xlsx) or CSV file...') }}</span>
           </label>
 
           <button
@@ -118,9 +118,6 @@ import { PageGuideBannerComponent } from '../../shared/components/page-guide-ban
       <section class="card table-card" data-tour-id="import-history">
         <header class="card-header">
           <h2>{{ i18n.t('import.historyTitle') }}</h2>
-          <a href="/hangfire" target="_blank" rel="noopener" class="btn btn--ghost btn--sm">
-            Hangfire Dashboard
-          </a>
         </header>
 
         @if (historyResource.isLoading()) {
@@ -135,7 +132,7 @@ import { PageGuideBannerComponent } from '../../shared/components/page-guide-ban
                   <th>Date</th>
                   <th>File</th>
                   <th>Status</th>
-                  <th>Job ID</th>
+                  <th>Reference #</th>
                   <th>Uploaded By</th>
                   <th class="num">Total</th>
                   <th class="num">Succeeded</th>
@@ -359,25 +356,25 @@ export class BulkImportComponent implements OnInit, OnDestroy {
       targetId: 'import-steps',
       titleKey: 'import.downloadTemplate',
       descriptionKey: 'import.guideDesc',
-      fallbackTitle: 'Styled Excel Template (* = Required)',
+      fallbackTitle: 'Formatted Excel Template (* = Required)',
       fallbackDescription:
-        'Download the Excel (.xlsx) template: columns with a red asterisk (*) inside the blue header under the yellow banner are required. All columns are validated on upload.'
+        'Download the Excel workbook: required fields in the blue header below the yellow instructions are marked with a red asterisk (*). All columns are checked automatically when uploaded.'
     },
     {
       targetId: 'import-upload-btn',
       titleKey: 'import.uploadBtn',
       descriptionKey: 'import.queuedDesc',
-      fallbackTitle: 'Background Job & Real-Time Notification',
+      fallbackTitle: 'Background Processing & Instant Alerts',
       fallbackDescription:
-        'Uploads run asynchronously via Hangfire. When finished, the system automatically sends you a real-time SignalR notification and updates your history.'
+        'Large files are processed in the background so you can continue working. As soon as your import finishes, the system sends you an instant notification and refreshes your history automatically.'
     },
     {
       targetId: 'import-history',
       titleKey: 'import.historyTitle',
       descriptionKey: 'import.subtitle',
-      fallbackTitle: 'Live Status & Validation Reports',
+      fallbackTitle: 'Live Status & Result Reports',
       fallbackDescription:
-        'Watch batch status move from Queued -> Processing -> Completed in real time and download row-by-row CSV error/success reports.'
+        'Track each upload status in real time and download a row-by-row summary report of imported and skipped records.'
     }
   ];
 
@@ -385,14 +382,14 @@ export class BulkImportComponent implements OnInit, OnDestroy {
     title: this.i18n.t('import.title'),
     tips: this.i18n.isRtl()
       ? [
-          'القالب يحتوي على شريط إرشادات أصفر وصف عناوين أزرق فاتح، والأعمدة المطلوبة مميزة بنجمة حمراء (*).',
-          'يتم التحقق من جميع الأعمدة عند الرفع (الاسم، البريد، القسم، تاريخ التعيين YYYY-MM-DD، الراتب، الفرع، بريد المدير، والبيانات البنكية).',
-          'تعمل عملية الاستيراد في الخلفية عبر Hangfire، وسنرسل لك إشعاراً فورياً عبر SignalR بمجرد الانتهاء دون الحاجة لتحديث الصفحة يدوياً.'
+          'يحتوي ملف Excel على شريط إرشادات أصفر وصف عناوين أزرق فاتح، مع نجمة حمراء (*) على كل عمود إلزامي.',
+          'تُفحص جميع الأعمدة تلقائياً عند الرفع (الاسم، البريد، القسم، تاريخ التعيين، الراتب، الفرع، المدير المباشر، والبيانات البنكية).',
+          'تعمل عملية الاستيراد في الخلفية وسنرسل لك إشعاراً فورياً بمجرد انتهائها مع تحديث جدول النتائج تلقائياً.'
         ]
       : [
-          'The styled Excel (.xlsx) template features a yellow guidance banner, light-blue header row, dropdown lists (Lookups sheet), and a red asterisk (*) on every required column.',
-          'Every column is validated server-side upon upload (Email, HireDate YYYY-MM-DD <= today, positive Salary, Branch, ManagerEmail, Bank/IBAN).',
-          'Uploads are queued in Hangfire in the background; you will automatically receive a real-time SignalR notification as soon as processing finishes.'
+          'The Excel template includes a yellow guidance banner, light-blue header row, dropdown lists, and a red asterisk (*) on every required column.',
+          'Every column is verified automatically on upload (name, email, department, hire date, salary, branch, manager email, and bank details).',
+          'Processing runs in the background so you do not have to wait on screen — you will receive a live notification as soon as it finishes.'
         ]
   }));
 

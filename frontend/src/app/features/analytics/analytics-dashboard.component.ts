@@ -249,14 +249,14 @@ export class AnalyticsDashboardComponent {
       titleKey: 'payslip.payPeriod',
       descriptionKey: 'analytics.guideDesc',
       fallbackTitle: 'Choose Period',
-      fallbackDescription: 'Switch pay periods to compare live estimates vs finalized payroll runs.'
+      fallbackDescription: 'Approved periods display locked official totals; open months show live estimates.'
     },
     {
       targetId: 'analytics-kpis',
       titleKey: 'analytics.totalNet',
       descriptionKey: 'analytics.subtitle',
-      fallbackTitle: 'Executive KPIs',
-      fallbackDescription: 'Track total gross spend, net disbursement, tax, and social insurance.'
+      fallbackTitle: 'Payroll Totals',
+      fallbackDescription: 'Review total gross payroll, net payouts, taxes, and social insurance.'
     },
     {
       targetId: 'analytics-depts',
@@ -271,12 +271,12 @@ export class AnalyticsDashboardComponent {
     title: this.i18n.t('analytics.title'),
     tips: this.i18n.isRtl()
       ? [
-          'إذا كان مسير الشهر معتمداً تظهر الأرقام المجمدة الرسمية، وإلا تُحتسب التقديرات الحية.',
+          'إذا كان مسير الشهر معتمداً تظهر الأرقام المعتمدة الرسمية، وإلا تُعرض التقديرات الحالية.',
           'يعكس توزيع الأقسام الرواتب الإجمالية وصافي الصرف والضرائب لكل قسم.'
         ]
       : [
-          'Finalized periods display frozen snapshot totals; open months calculate live estimates.',
-          'Department share bars show each department proportion of gross payroll.'
+          'Approved periods display locked official totals; open months show current estimates.',
+          'Department bars show each department’s share of total gross payroll.'
         ]
   }));
 

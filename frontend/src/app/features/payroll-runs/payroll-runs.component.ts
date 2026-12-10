@@ -147,7 +147,7 @@ import { currentYearMonth } from '../../shared/validators/employee.validators';
           <header class="detail-card__header no-print">
             <div>
               <h2>{{ detail.payPeriod }} &mdash; {{ detail.status }}</h2>
-              <p class="muted">{{ detail.employeeCount }} snapshots &bull; Net {{ detail.totalNet | currency:'USD':'symbol':'1.2-2' }}</p>
+              <p class="muted">{{ detail.employeeCount }} payslips &bull; Net {{ detail.totalNet | currency:'USD':'symbol':'1.2-2' }}</p>
             </div>
             <div class="row-actions">
               <button type="button" class="btn btn--ghost btn--sm" (click)="downloadCsv(detail.id)">
@@ -333,14 +333,14 @@ export class PayrollRunsComponent {
       titleKey: 'runs.generateDraft',
       descriptionKey: 'runs.guideDesc',
       fallbackTitle: 'Prepare Monthly Draft',
-      fallbackDescription: 'Choose a pay period and generate or recalculate a Draft payroll run for all active employees.'
+      fallbackDescription: 'Choose a pay month and calculate a draft payroll for all eligible active employees.'
     },
     {
       targetId: 'runs-list',
       titleKey: 'runs.title',
       descriptionKey: 'runs.subtitle',
-      fallbackTitle: 'Approval Workflow',
-      fallbackDescription: 'Review totals, Finalize to freeze snapshots, Mark Paid when disbursed, or export CSV.'
+      fallbackTitle: 'Approval & Bank Export',
+      fallbackDescription: 'Review totals, lock approved payslips, mark as paid after transfer, or export bank sheets.'
     }
   ];
 
@@ -349,11 +349,11 @@ export class PayrollRunsComponent {
     tips: this.i18n.isRtl()
       ? [
           'يمكن إعادة احتساب مسودة المسير عدة مرات قبل اعتمادها.',
-          'بعد اعتماد المسير يتم تجميد قسائم الموظفين ويُمنع تعديلها أو إضافة تعديلات لنفس الشهر.'
+          'بعد اعتماد المسير يتم تثبيت قسائم الموظفين ويُمنع تعديلها أو إضافة تعديلات لنفس الشهر.'
         ]
       : [
-          'Draft runs can be recalculated freely as salaries or adjustments change.',
-          'Finalizing freezes immutable snapshots for every included employee and unlocks Mark Paid.'
+          'Draft payrolls can be recalculated anytime before approval as salaries or adjustments change.',
+          'Finalizing locks official payslips for every employee and enables bank file exports and payment confirmation.'
         ]
   }));
 
@@ -406,7 +406,7 @@ export class PayrollRunsComponent {
       .pipe(finalize(() => this.busy.set(false)))
       .subscribe({
         next: (detail) => {
-          this.toast.success('Run Finalized', `${detail.payPeriod} snapshots are now frozen.`);
+          this.toast.success('Payroll Approved', `${detail.payPeriod} payroll is now approved and locked.`);
           this.selectedRun.set(detail);
           this.runsResource.reload();
         }

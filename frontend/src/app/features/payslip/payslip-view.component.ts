@@ -63,7 +63,7 @@ export class PayslipViewComponent {
       titleKey: 'payslip.payPeriod',
       descriptionKey: 'payslip.guideDesc',
       fallbackTitle: 'Select Pay Period',
-      fallbackDescription: 'Pick any month to calculate on-demand or load a finalized immutable snapshot.'
+      fallbackDescription: 'Pick any month to calculate a live payslip or view a locked approved statement.'
     },
     {
       targetId: 'slip-kpi',
@@ -76,8 +76,8 @@ export class PayslipViewComponent {
       targetId: 'slip-tax-tiers',
       titleKey: 'payslip.taxSchedule',
       descriptionKey: 'payslip.taxableIncome',
-      fallbackTitle: 'Progressive Tax Brackets',
-      fallbackDescription: 'See exactly how taxable income is sliced across configured progressive brackets.'
+      fallbackTitle: 'Tax Bracket Breakdown',
+      fallbackDescription: 'See clearly how taxable earnings are calculated across each tax bracket.'
     }
   ];
 
@@ -86,13 +86,13 @@ export class PayslipViewComponent {
     tips: this.i18n.isRtl()
       ? [
           'الموظفون المعينون خلال الشهر يُحتسب راتبهم الأساسي بنسبة عدد الأيام الفعلية.',
-          'عند اعتماد مسير الرواتب الشهري تصبح القسيمة مجمدة ولا تتأثر بأي تعديل لاحق.',
+          'عند اعتماد مسير الرواتب الشهري تصبح القسيمة مثبتة ولا تتأثر بأي تعديل لاحق.',
           'يمكن لمدير الموارد البشرية إضافة عمل إضافي أو مكافآت أو خصم إجازة دون راتب لكل شهر.'
         ]
       : [
-          'Mid-month hires are automatically prorated by calendar days worked in their hire month.',
-          'Once a monthly Payroll Run is Finalized, its payslip snapshot is frozen against future changes.',
-          'HR can add monthly Overtime, Bonuses, or Unpaid Leave adjustments below when the period is open.'
+          'Mid-month hires are automatically calculated proportionally based on calendar days worked in their first month.',
+          'Once a monthly Payroll Run is approved, its payslip figures stay locked against later rate changes.',
+          'HR can add monthly Overtime, Bonuses, or Unpaid Leave items below before the month is locked.'
         ]
   }));
 

@@ -185,7 +185,7 @@ public sealed partial class ImportService : IImportService
                 0,
                 0,
                 batch.UploadedByEmail,
-                "Import job queued in Hangfire background worker."),
+                "Your file has been received and queued for background processing."),
             cancellationToken);
 
         return MapToDto(batch);
@@ -624,7 +624,7 @@ public sealed partial class ImportService : IImportService
         var bannerCell = ws.Cell(1, 1);
         bannerCell.Value =
             "Please fill in the employee onboarding details below. Fields marked with a red asterisk (*) are required.\n" +
-            "Notes: Use YYYY-MM-DD for HireDate (cannot be in the future), positive numbers for BaseMonthlySalary, and select Status / Department / Branch from the dropdown lists. Processing runs in the background via Hangfire and notifies you via SignalR when complete.";
+            "Notes: Use YYYY-MM-DD for HireDate (cannot be in the future), positive numbers for BaseMonthlySalary, and select Status / Department / Branch from the dropdown lists. Processing runs in the background and notifies you automatically when complete.";
         bannerCell.Style.Fill.BackgroundColor = XLColor.FromHtml("#FFF9C4");
         bannerCell.Style.Font.FontColor = XLColor.FromHtml("#1F2937");
         bannerCell.Style.Font.FontSize = 10;
