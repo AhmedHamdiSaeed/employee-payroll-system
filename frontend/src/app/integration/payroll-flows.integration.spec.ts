@@ -155,6 +155,7 @@ describe('Frontend End-to-End Integration Flows', () => {
     const slipReq = httpMock.expectOne(`/api/employees/emp-maya/payslip?month=${currentYearMonth()}`);
     expect(slipReq.request.headers.get('Authorization')).toBe('Bearer hr-jwt-token');
     slipReq.flush(mayaPayslip);
+    httpMock.expectOne(`/api/employees/emp-maya/adjustments?month=${currentYearMonth()}`).flush([]);
 
     await flushMicrotasks();
     harness.detectChanges();
@@ -195,6 +196,7 @@ describe('Frontend End-to-End Integration Flows', () => {
     const ownSlipReq = httpMock.expectOne(`/api/employees/emp-maya/payslip?month=${currentYearMonth()}`);
     expect(ownSlipReq.request.headers.get('Authorization')).toBe('Bearer emp-jwt-token');
     ownSlipReq.flush(mayaPayslip);
+    httpMock.expectOne(`/api/employees/emp-maya/adjustments?month=${currentYearMonth()}`).flush([]);
 
     await flushMicrotasks();
     harness.detectChanges();

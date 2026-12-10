@@ -2,14 +2,14 @@
   <div class="payslip-actions no-print">
     <div class="payslip-actions__left">
       @if (authService.isHr()) {
-        <a routerLink="/employees" class="btn btn--ghost btn--sm">&larr; Back to Directory</a>
+        <a routerLink="/employees" class="btn btn--ghost btn--sm">&larr; {{ i18n.t('payslip.back') }}</a>
       }
-      <h1>Monthly Payslip</h1>
+      <h1>{{ i18n.t('payslip.title') }}</h1>
     </div>
 
     <div class="payslip-actions__controls">
-      <label class="month-picker">
-        <span>Pay Period</span>
+      <label class="month-picker" data-tour-id="slip-period-picker">
+        <span>{{ i18n.t('payslip.payPeriod') }}</span>
         <input
           type="month"
           [value]="selectedMonth()"
@@ -18,16 +18,23 @@
 
       @if (payslip()) {
         <button type="button" class="btn btn--primary" (click)="printPayslip()">
-          Print / Save PDF
+          {{ i18n.t('payslip.print') }}
         </button>
       }
     </div>
   </div>
 
+  <app-page-guide-banner
+    pageKey="payslip"
+    [title]="i18n.t('payslip.guideTitle')"
+    [description]="i18n.t('payslip.guideDesc')"
+    [tourSteps]="tourSteps"
+    [helpTopic]="helpTopic()" />
+
   @if (payslipResource.isLoading()) {
     <section class="card loading-state">
       <span class="spinner" aria-hidden="true"></span>
-      <span>Calculating payslip for {{ selectedMonth() }}...</span>
+      <span>{{ i18n.t('common.loading') }} ({{ selectedMonth() }})</span>
     </section>
   } @else if (errorDetails()) {
     @if (errorDetails(); as err) {
@@ -45,7 +52,17 @@
     <article class="card payslip-sheet">
       <header class="payslip-sheet__header">
         <div>
-          <span class="payslip-tag">OFFICIAL PAY STATEMENT</span>
+          <div class="payslip-badges-row">
+            <span class="payslip-tag">{{ i18n.t('payslip.statement') }}</span>
+            @if (slip.isSnapshot) {
+              <span class="mini-pill mini-pill--cap">{{ i18n.t('payslip.snapshotBadge') }}</span>
+            }
+            @if (slip.isProrated) {
+              <span class="mini-pill">
+                {{ i18n.t('payslip.proratedBadge', { worked: slip.workedDays ?? 0, total: slip.totalDaysInMonth ?? 30 }) }}
+              </span>
+            }
+          </div>
           <h2>{{ slip.employeeName }}</h2>
           <p class="payslip-meta">
             {{ slip.jobTitle }} &bull; {{ slip.department }} &bull; {{ slip.employeeEmail }}
@@ -53,68 +70,76 @@
         </div>
         <dl class="payslip-period-box">
           <div>
-            <dt>Pay Period</dt>
+            <dt>{{ i18n.t('payslip.payPeriod') }}</dt>
             <dd class="mono">{{ slip.payPeriod }}</dd>
           </div>
           <div>
-            <dt>Hire Date</dt>
+            <dt>{{ i18n.t('dir.colHireDate') }}</dt>
             <dd>{{ slip.hireDate | date:'MMM d, y' }}</dd>
           </div>
           <div>
-            <dt>Currency</dt>
+            <dt>{{ i18n.t('settings.currency') }}</dt>
             <dd>{{ slip.currency }}</dd>
           </div>
         </dl>
       </header>
 
-      <section class="kpi-strip" aria-label="Pay summary">
+      <section class="kpi-strip" data-tour-id="slip-kpi" aria-label="Pay summary">
         <div class="kpi-box">
-          <span>Gross Salary</span>
+          <span>{{ i18n.t('payslip.gross') }}</span>
           <strong class="mono">{{ slip.grossSalary | currency:slip.currency:'symbol':'1.2-2' }}</strong>
         </div>
         <div class="kpi-box">
-          <span>Total Deductions</span>
+          <span>{{ i18n.t('payslip.totalDeductions') }}</span>
           <strong class="mono kpi-box--deduction">
             &minus;{{ slip.totalDeductions | currency:slip.currency:'symbol':'1.2-2' }}
           </strong>
         </div>
         <div class="kpi-box kpi-box--highlight">
-          <span>Net Take-Home Pay</span>
+          <span>{{ i18n.t('payslip.netPay') }}</span>
           <strong class="mono">{{ slip.netSalary | currency:slip.currency:'symbol':'1.2-2' }}</strong>
         </div>
       </section>
 
       <div class="payslip-columns">
         <section class="breakdown-panel" aria-label="Earnings breakdown">
-          <h3>Earnings</h3>
+          <h3>{{ i18n.t('payslip.earnings') }}</h3>
           <table class="line-table">
             <tbody>
               <tr>
-                <td>Base Monthly Salary</td>
-                <td class="num mono">{{ slip.baseMonthlySalary | currency:slip.currency:'symbol':'1.2-2' }}</td>
+                <td>
+                  @if (slip.isProrated) {
+                    {{ i18n.t('payslip.proratedBase') }}
+                    <small class="muted">({{ slip.baseMonthlySalary | currency:slip.currency:'symbol':'1.2-2' }})</small>
+                  } @else {
+                    {{ i18n.t('payslip.baseSalary') }}
+                  }
+                </td>
+                <td class="num mono">
+                  {{ (slip.isProrated && slip.proratedBaseSalary ? slip.proratedBaseSalary : slip.baseMonthlySalary) | currency:slip.currency:'symbol':'1.2-2' }}
+                </td>
               </tr>
-              @if (slip.allowances.length === 0) {
+              @for (item of slip.allowances; track item.name) {
                 <tr>
-                  <td class="muted">Allowances</td>
-                  <td class="num mono muted">{{ 0 | currency:slip.currency:'symbol':'1.2-2' }}</td>
+                  <td>
+                    {{ item.name }}
+                    @if (!item.isTaxable) {
+                      <span class="mini-pill">Non-Taxable</span>
+                    }
+                  </td>
+                  <td class="num mono">{{ item.amount | currency:slip.currency:'symbol':'1.2-2' }}</td>
                 </tr>
-              } @else {
-                @for (item of slip.allowances; track item.name) {
-                  <tr>
-                    <td>
-                      {{ item.name }}
-                      @if (!item.isTaxable) {
-                        <span class="mini-pill">Non-Taxable</span>
-                      }
-                    </td>
-                    <td class="num mono">{{ item.amount | currency:slip.currency:'symbol':'1.2-2' }}</td>
-                  </tr>
-                }
+              }
+              @for (adj of slip.adjustmentEarnings ?? []; track adj.name) {
+                <tr>
+                  <td>{{ adj.name }}</td>
+                  <td class="num mono">{{ adj.amount | currency:slip.currency:'symbol':'1.2-2' }}</td>
+                </tr>
               }
             </tbody>
             <tfoot>
               <tr>
-                <th>Gross Salary</th>
+                <th>{{ i18n.t('payslip.gross') }}</th>
                 <th class="num mono">{{ slip.grossSalary | currency:slip.currency:'symbol':'1.2-2' }}</th>
               </tr>
             </tfoot>
@@ -122,16 +147,16 @@
         </section>
 
         <section class="breakdown-panel" aria-label="Deductions breakdown">
-          <h3>Deductions</h3>
+          <h3>{{ i18n.t('payslip.deductions') }}</h3>
           <table class="line-table">
             <tbody>
               <tr>
-                <td>Progressive Income Tax</td>
+                <td>{{ i18n.t('payslip.incomeTax') }}</td>
                 <td class="num mono">{{ slip.incomeTax | currency:slip.currency:'symbol':'1.2-2' }}</td>
               </tr>
               <tr>
                 <td>
-                  Social Insurance ({{ slip.socialInsuranceRate | percent:'1.0-2' }} of Base)
+                  {{ i18n.t('payslip.socialInsurance') }} ({{ slip.socialInsuranceRate | percent:'1.0-2' }})
                   @if (slip.socialInsuranceCapApplied && slip.socialInsuranceCap !== null) {
                     <span class="mini-pill mini-pill--cap">
                       Capped at {{ slip.socialInsuranceCap | currency:slip.currency:'symbol':'1.2-2' }}
@@ -149,7 +174,7 @@
             </tbody>
             <tfoot>
               <tr>
-                <th>Total Deductions</th>
+                <th>{{ i18n.t('payslip.totalDeductions') }}</th>
                 <th class="num mono">{{ slip.totalDeductions | currency:slip.currency:'symbol':'1.2-2' }}</th>
               </tr>
             </tfoot>
@@ -157,11 +182,11 @@
         </section>
       </div>
 
-      <section class="tax-tiers-section" aria-label="Progressive tax calculation breakdown">
+      <section class="tax-tiers-section" data-tour-id="slip-tax-tiers" aria-label="Progressive tax calculation breakdown">
         <div class="tax-tiers-section__header">
-          <h3>Progressive Tax Bracket Schedule</h3>
+          <h3>{{ i18n.t('payslip.taxSchedule') }}</h3>
           <span class="mono">
-            Taxable Income: {{ slip.taxableIncome | currency:slip.currency:'symbol':'1.2-2' }}
+            {{ i18n.t('payslip.taxableIncome') }}: {{ slip.taxableIncome | currency:slip.currency:'symbol':'1.2-2' }}
           </span>
         </div>
 
@@ -190,7 +215,7 @@
       @defer (on viewport) {
         @if (composition(); as comp) {
           <section class="composition-section" aria-label="Gross salary allocation">
-            <h3>Gross Pay Allocation</h3>
+            <h3>{{ i18n.t('payslip.allocation') }}</h3>
             <div class="alloc-bar" role="img" aria-label="Gross pay allocation chart">
               <div class="alloc-bar__seg alloc-bar__seg--net" [style.width.%]="comp.netPct"></div>
               <div class="alloc-bar__seg alloc-bar__seg--tax" [style.width.%]="comp.taxPct"></div>
@@ -198,15 +223,59 @@
               <div class="alloc-bar__seg alloc-bar__seg--other" [style.width.%]="comp.otherPct"></div>
             </div>
             <div class="alloc-legend">
-              <span><i class="dot dot--net"></i>Net Pay ({{ comp.netPct.toFixed(1) }}%)</span>
-              <span><i class="dot dot--tax"></i>Income Tax ({{ comp.taxPct.toFixed(1) }}%)</span>
-              <span><i class="dot dot--ins"></i>Social Insurance ({{ comp.insurancePct.toFixed(1) }}%)</span>
-              <span><i class="dot dot--other"></i>Other Deductions ({{ comp.otherPct.toFixed(1) }}%)</span>
+              <span><i class="dot dot--net"></i>{{ i18n.t('payslip.netPay') }} ({{ comp.netPct.toFixed(1) }}%)</span>
+              <span><i class="dot dot--tax"></i>{{ i18n.t('payslip.incomeTax') }} ({{ comp.taxPct.toFixed(1) }}%)</span>
+              <span><i class="dot dot--ins"></i>{{ i18n.t('payslip.socialInsurance') }} ({{ comp.insurancePct.toFixed(1) }}%)</span>
+              <span><i class="dot dot--other"></i>{{ i18n.t('empForm.deductions') }} ({{ comp.otherPct.toFixed(1) }}%)</span>
             </div>
           </section>
         }
       } @placeholder {
-        <div class="composition-placeholder">Loading pay distribution...</div>
+        <div class="composition-placeholder">...</div>
+      }
+
+      @if (authService.isHr() && !slip.isSnapshot) {
+        <section class="tax-tiers-section no-print" aria-label="Period adjustments">
+          <div class="tax-tiers-section__header">
+            <h3>{{ i18n.t('payslip.adjustmentsTitle') }}</h3>
+          </div>
+
+          @if (adjustments().length > 0) {
+            <table class="tax-table" style="margin-bottom: 1rem;">
+              <tbody>
+                @for (adj of adjustments(); track adj.id) {
+                  <tr>
+                    <td><strong>{{ adj.type }}</strong></td>
+                    <td>{{ adj.description }}</td>
+                    <td class="num mono">{{ adj.amount | currency:slip.currency:'symbol':'1.2-2' }}</td>
+                    <td class="num">
+                      <button
+                        type="button"
+                        class="btn btn--danger-ghost btn--sm"
+                        [disabled]="adjBusy()"
+                        (click)="deleteAdjustment(adj.id)">
+                        {{ i18n.t('common.delete') }}
+                      </button>
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          }
+
+          <form [formGroup]="adjForm" (ngSubmit)="addAdjustment()" class="adj-form-row">
+            <select formControlName="type" aria-label="Adjustment type">
+              <option value="Overtime">Overtime</option>
+              <option value="Bonus">Bonus</option>
+              <option value="UnpaidLeave">Unpaid Leave</option>
+            </select>
+            <input type="text" formControlName="description" placeholder="Description (e.g., Weekend deploy)" />
+            <input type="number" step="0.01" min="0.01" formControlName="amount" placeholder="Amount" />
+            <button type="submit" class="btn btn--primary btn--sm" [disabled]="adjBusy() || adjForm.invalid">
+              {{ i18n.t('payslip.addAdjustment') }}
+            </button>
+          </form>
+        </section>
       }
 
       <footer class="payslip-sheet__footer">
@@ -217,4 +286,3 @@
     }
   }
 </main>
-

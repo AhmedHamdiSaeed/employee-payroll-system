@@ -1,32 +1,43 @@
 <main class="page-container">
   <header class="page-header">
     <div>
-      <h1>Employee Directory</h1>
-      <p>Manage employee compensation packages, status, and monthly payslips.</p>
+      <h1>{{ i18n.t('dir.title') }}</h1>
+      <p>{{ i18n.t('dir.subtitle') }}</p>
     </div>
-    <button type="button" class="btn btn--primary" (click)="openCreateModal()">
-      + Add Employee
+    <button
+      type="button"
+      class="btn btn--primary"
+      data-tour-id="dir-add-btn"
+      (click)="openCreateModal()">
+      {{ i18n.t('dir.addEmployee') }}
     </button>
   </header>
 
-  <section class="toolbar card" aria-label="Search and filter employees">
+  <app-page-guide-banner
+    pageKey="directory"
+    [title]="i18n.t('dir.guideTitle')"
+    [description]="i18n.t('dir.guideDesc')"
+    [tourSteps]="tourSteps"
+    [helpTopic]="helpTopic()" />
+
+  <section class="toolbar card" data-tour-id="dir-filters" aria-label="Search and filter employees">
     <div class="toolbar__search field">
-      <label for="dir-search">Search</label>
+      <label for="dir-search">{{ i18n.t('dir.search') }}</label>
       <input
         id="dir-search"
         type="search"
         [value]="searchInput()"
         (input)="onSearchInput($any($event.target).value)"
-        placeholder="Search by name, email, or job title..." />
+        [placeholder]="i18n.t('dir.searchPlaceholder')" />
     </div>
 
     <div class="field">
-      <label for="dir-dept">Department</label>
+      <label for="dir-dept">{{ i18n.t('dir.department') }}</label>
       <select
         id="dir-dept"
         [value]="department()"
         (change)="onDepartmentChange($any($event.target).value)">
-        <option value="">All Departments</option>
+        <option value="">{{ i18n.t('dir.allDepartments') }}</option>
         @for (dept of departments(); track dept) {
           <option [value]="dept">{{ dept }}</option>
         }
@@ -34,19 +45,19 @@
     </div>
 
     <div class="field">
-      <label for="dir-status">Status</label>
+      <label for="dir-status">{{ i18n.t('dir.status') }}</label>
       <select
         id="dir-status"
         [value]="status()"
         (change)="onStatusChange($any($event.target).value)">
-        <option value="">All Statuses</option>
-        <option value="Active">Active</option>
-        <option value="Inactive">Inactive</option>
+        <option value="">{{ i18n.t('dir.allStatuses') }}</option>
+        <option value="Active">{{ i18n.t('common.active') }}</option>
+        <option value="Inactive">{{ i18n.t('common.inactive') }}</option>
       </select>
     </div>
 
     <div class="field">
-      <label for="dir-page-size">Per page</label>
+      <label for="dir-page-size">{{ i18n.t('dir.perPage') }}</label>
       <select
         id="dir-page-size"
         [value]="pageSize()"
@@ -59,31 +70,29 @@
 
     @if (searchTerm() || department() || status()) {
       <button type="button" class="btn btn--ghost btn--sm toolbar__reset" (click)="clearFilters()">
-        Reset
+        {{ i18n.t('common.reset') }}
       </button>
     }
   </section>
 
-  <section class="card table-card" aria-label="Employee records">
+  <section class="card table-card" data-tour-id="dir-table" aria-label="Employee records">
     @if (employeesResource.isLoading()) {
       <div class="loading-state">
         <span class="spinner" aria-hidden="true"></span>
-        <span>Loading employees...</span>
+        <span>{{ i18n.t('common.loading') }}</span>
       </div>
     } @else if (employeesResource.error()) {
       <div class="empty-state">
         <h2>Could not load employees</h2>
-        <p>There was a problem reaching the server.</p>
         <button type="button" class="btn btn--primary btn--sm" (click)="employeesResource.reload()">
-          Retry
+          {{ i18n.t('common.retry') }}
         </button>
       </div>
     } @else if (employees().length === 0) {
       <div class="empty-state">
         <h2>No matching employees</h2>
-        <p>Try adjusting your search or filter criteria.</p>
         <button type="button" class="btn btn--ghost btn--sm" (click)="clearFilters()">
-          Clear filters
+          {{ i18n.t('common.reset') }}
         </button>
       </div>
     } @else {
@@ -91,13 +100,13 @@
         <table class="data-table">
           <thead>
             <tr>
-              <th>Employee</th>
-              <th>Role &amp; Department</th>
-              <th>Hire Date</th>
-              <th class="num">Base Salary</th>
-              <th class="num">Allowances</th>
-              <th>Status</th>
-              <th class="actions-col">Actions</th>
+              <th>{{ i18n.t('dir.colEmployee') }}</th>
+              <th>{{ i18n.t('dir.colRoleDept') }}</th>
+              <th>{{ i18n.t('dir.colHireDate') }}</th>
+              <th class="num">{{ i18n.t('dir.colSalary') }}</th>
+              <th class="num">{{ i18n.t('dir.colAllowances') }}</th>
+              <th>{{ i18n.t('dir.colStatus') }}</th>
+              <th class="actions-col">{{ i18n.t('dir.colActions') }}</th>
             </tr>
           </thead>
           <tbody>
@@ -127,24 +136,24 @@
                 <td>
                   <app-status-badge [status]="emp.status" />
                 </td>
-                <td class="actions-col">
+                <td class="actions-col" [attr.data-tour-id]="$index === 0 ? 'dir-row-actions' : null">
                   <div class="row-actions">
                     <a
                       [routerLink]="['/employees', emp.id, 'payslip']"
                       class="btn btn--accent-outline btn--sm">
-                      Payslip
+                      {{ i18n.t('dir.payslip') }}
                     </a>
                     <button
                       type="button"
                       class="btn btn--ghost btn--sm"
                       (click)="openEditModal(emp)">
-                      Edit
+                      {{ i18n.t('common.edit') }}
                     </button>
                     <button
                       type="button"
                       class="btn btn--danger-ghost btn--sm"
                       (click)="promptDelete(emp)">
-                      Archive
+                      {{ i18n.t('common.archive') }}
                     </button>
                   </div>
                 </td>
@@ -156,8 +165,8 @@
 
       <footer class="pagination">
         <p class="pagination__meta">
-          Showing <strong>{{ employees().length }}</strong> of <strong>{{ totalCount() }}</strong> employees
-          (Page {{ pageNumber() }} of {{ totalPages() || 1 }})
+          <strong>{{ employees().length }}</strong> / <strong>{{ totalCount() }}</strong>
+          ({{ pageNumber() }} / {{ totalPages() || 1 }})
         </p>
 
         <div class="pagination__controls">
@@ -166,14 +175,14 @@
             class="btn btn--ghost btn--sm"
             [disabled]="!pagedData()?.hasPreviousPage"
             (click)="goToPage(pageNumber() - 1)">
-            Previous
+            {{ i18n.t('common.previous') }}
           </button>
           <button
             type="button"
             class="btn btn--ghost btn--sm"
             [disabled]="!pagedData()?.hasNextPage"
             (click)="goToPage(pageNumber() + 1)">
-            Next
+            {{ i18n.t('common.next') }}
           </button>
         </div>
       </footer>
@@ -193,12 +202,11 @@
 @if (deletingEmployee(); as target) {
   @defer {
     <app-confirm-dialog
-      title="Archive Employee"
-      [message]="'Archive ' + target.fullName + '? They will be marked inactive and removed from the active directory.'"
-      confirmLabel="Archive Employee"
+      [title]="i18n.t('common.archive')"
+      [message]="'Archive ' + target.fullName + '?'"
+      [confirmLabel]="i18n.t('common.archive')"
       [busy]="deletingBusy()"
       (confirmed)="confirmDelete()"
       (cancelled)="cancelDelete()" />
   }
 }
-

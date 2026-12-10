@@ -1,0 +1,413 @@
+import { CurrencyPipe, DatePipe } from '@angular/common';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { rxResource } from '@angular/core/rxjs-interop';
+import { RouterLink } from '@angular/router';
+import { finalize } from 'rxjs';
+import { PayrollRunDetail } from '../../core/models/enterprise.models';
+import { EnterpriseApiService } from '../../core/services/enterprise-api.service';
+import { PageHelpTopic, TourStep } from '../../core/services/guided-tour.service';
+import { I18nService } from '../../core/services/i18n.service';
+import { ToastService } from '../../core/services/toast.service';
+import { PageGuideBannerComponent } from '../../shared/components/page-guide-banner.component';
+import { currentYearMonth } from '../../shared/validators/employee.validators';
+
+@Component({
+  selector: 'app-payroll-runs',
+  standalone: true,
+  imports: [CurrencyPipe, DatePipe, RouterLink, PageGuideBannerComponent],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  template: `
+    <main class="page-container">
+      <header class="page-header no-print">
+        <div>
+          <h1>{{ i18n.t('runs.title') }}</h1>
+          <p>{{ i18n.t('runs.subtitle') }}</p>
+        </div>
+
+        <div class="run-creator" data-tour-id="runs-create">
+          <input
+            type="month"
+            [value]="payPeriod()"
+            (change)="payPeriod.set($any($event.target).value)"
+            aria-label="Pay period" />
+          <button
+            type="button"
+            class="btn btn--primary"
+            [disabled]="busy()"
+            (click)="generateDraft()">
+            {{ i18n.t('runs.generateDraft') }}
+          </button>
+        </div>
+      </header>
+
+      <app-page-guide-banner
+        pageKey="payroll-runs"
+        [title]="i18n.t('runs.guideTitle')"
+        [description]="i18n.t('runs.guideDesc')"
+        [tourSteps]="tourSteps"
+        [helpTopic]="helpTopic()" />
+
+      <section class="card table-card no-print" data-tour-id="runs-list">
+        @if (runsResource.isLoading()) {
+          <div class="loading-state">
+            <span class="spinner" aria-hidden="true"></span>
+            <span>{{ i18n.t('common.loading') }}</span>
+          </div>
+        } @else if (runs().length === 0) {
+          <div class="empty-state">
+            <h2>No payroll runs yet</h2>
+            <p>Select a month above and prepare your first Draft run.</p>
+          </div>
+        } @else {
+          <div class="table-scroll">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>{{ i18n.t('payslip.payPeriod') }}</th>
+                  <th>{{ i18n.t('dir.status') }}</th>
+                  <th class="num">#</th>
+                  <th class="num">{{ i18n.t('payslip.gross') }}</th>
+                  <th class="num">{{ i18n.t('payslip.incomeTax') }}</th>
+                  <th class="num">{{ i18n.t('payslip.netPay') }}</th>
+                  <th>Created</th>
+                  <th class="actions-col">{{ i18n.t('dir.colActions') }}</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (run of runs(); track run.id) {
+                  <tr>
+                    <td><strong class="mono">{{ run.payPeriod }}</strong></td>
+                    <td>
+                      <span class="run-pill" [class]="'run-pill run-pill--' + run.status.toLowerCase()">
+                        {{ run.status }}
+                      </span>
+                    </td>
+                    <td class="num mono">{{ run.employeeCount }}</td>
+                    <td class="num mono">{{ run.totalGross | currency:'USD':'symbol':'1.2-2' }}</td>
+                    <td class="num mono">{{ run.totalIncomeTax | currency:'USD':'symbol':'1.2-2' }}</td>
+                    <td class="num mono"><strong>{{ run.totalNet | currency:'USD':'symbol':'1.2-2' }}</strong></td>
+                    <td>{{ run.createdAtUtc | date:'MMM d, y' }}</td>
+                    <td class="actions-col">
+                      <div class="row-actions">
+                        <button type="button" class="btn btn--ghost btn--sm" (click)="selectRun(run.id)">
+                          Details
+                        </button>
+                        @if (run.status === 'Draft') {
+                          <button
+                            type="button"
+                            class="btn btn--accent-outline btn--sm"
+                            [disabled]="busy()"
+                            (click)="finalizeRun(run.id)">
+                            {{ i18n.t('runs.finalize') }}
+                          </button>
+                        }
+                        @if (run.status === 'Finalized') {
+                          <button
+                            type="button"
+                            class="btn btn--primary btn--sm"
+                            [disabled]="busy()"
+                            (click)="markPaid(run.id)">
+                            {{ i18n.t('runs.markPaid') }}
+                          </button>
+                        }
+                        <button
+                          type="button"
+                          class="btn btn--ghost btn--sm"
+                          (click)="downloadCsv(run.id)">
+                          {{ i18n.t('runs.exportCsv') }}
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        }
+      </section>
+
+      @if (selectedRun(); as detail) {
+        <section class="card detail-card" data-tour-id="runs-snapshots">
+          <header class="detail-card__header no-print">
+            <div>
+              <h2>{{ detail.payPeriod }} &mdash; {{ detail.status }}</h2>
+              <p class="muted">{{ detail.employeeCount }} snapshots &bull; Net {{ detail.totalNet | currency:'USD':'symbol':'1.2-2' }}</p>
+            </div>
+            <div class="row-actions">
+              <button type="button" class="btn btn--ghost btn--sm" (click)="downloadCsv(detail.id)">
+                {{ i18n.t('runs.exportCsv') }}
+              </button>
+              <button type="button" class="btn btn--primary btn--sm" (click)="printBatch()">
+                {{ i18n.t('runs.printBatch') }}
+              </button>
+            </div>
+          </header>
+
+          <div class="table-scroll no-print">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>{{ i18n.t('dir.colEmployee') }}</th>
+                  <th>{{ i18n.t('dir.department') }}</th>
+                  <th class="num">{{ i18n.t('payslip.gross') }}</th>
+                  <th class="num">{{ i18n.t('payslip.incomeTax') }}</th>
+                  <th class="num">{{ i18n.t('payslip.socialInsurance') }}</th>
+                  <th class="num">{{ i18n.t('payslip.netPay') }}</th>
+                  <th class="actions-col">{{ i18n.t('dir.payslip') }}</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (s of detail.snapshots; track s.id) {
+                  <tr>
+                    <td>
+                      <strong>{{ s.employeeName }}</strong>
+                      @if (s.isProrated) {
+                        <span class="mini-tag">Prorated</span>
+                      }
+                    </td>
+                    <td>{{ s.department }}</td>
+                    <td class="num mono">{{ s.grossSalary | currency:'USD':'symbol':'1.2-2' }}</td>
+                    <td class="num mono">{{ s.incomeTax | currency:'USD':'symbol':'1.2-2' }}</td>
+                    <td class="num mono">{{ s.socialInsurance | currency:'USD':'symbol':'1.2-2' }}</td>
+                    <td class="num mono"><strong>{{ s.netSalary | currency:'USD':'symbol':'1.2-2' }}</strong></td>
+                    <td class="actions-col">
+                      <a [routerLink]="['/employees', s.employeeId, 'payslip']" class="btn btn--ghost btn--sm">
+                        View
+                      </a>
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+
+          <!-- Printable batch pay stubs -->
+          <div class="print-only">
+            @for (s of detail.snapshots; track s.id) {
+              <article class="print-stub">
+                <h2>{{ s.employeeName }} ({{ s.department }} &bull; {{ s.jobTitle }})</h2>
+                <p>Pay Period: {{ detail.payPeriod }} | Status: {{ detail.status }}</p>
+                <p>
+                  Gross: {{ s.grossSalary | currency:'USD':'symbol':'1.2-2' }} |
+                  Tax: {{ s.incomeTax | currency:'USD':'symbol':'1.2-2' }} |
+                  Insurance: {{ s.socialInsurance | currency:'USD':'symbol':'1.2-2' }} |
+                  Other Deductions: {{ s.totalOtherDeductions | currency:'USD':'symbol':'1.2-2' }} |
+                  <strong>Net Pay: {{ s.netSalary | currency:'USD':'symbol':'1.2-2' }}</strong>
+                </p>
+              </article>
+            }
+          </div>
+        </section>
+      }
+    </main>
+  `,
+  styles: [`
+    .run-creator {
+      display: flex;
+      align-items: center;
+      gap: 0.65rem;
+      flex-wrap: wrap;
+
+      input[type="month"] {
+        padding: 0.5rem 0.7rem;
+        border: 1px solid var(--border-strong);
+        border-radius: var(--radius-sm);
+        font: inherit;
+        background: var(--bg-surface);
+      }
+    }
+
+    .table-card, .detail-card {
+      overflow: hidden;
+      margin-bottom: 1.5rem;
+    }
+
+    .detail-card__header {
+      padding: 1.125rem 1.25rem;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 1rem;
+      border-bottom: 1px solid var(--border-subtle);
+
+      h2 { margin: 0; font-size: 1.1rem; }
+      p { margin: 0.2rem 0 0; font-size: 0.82rem; }
+    }
+
+    .table-scroll { overflow-x: auto; }
+
+    .data-table {
+      width: 100%;
+      border-collapse: collapse;
+      text-align: start;
+
+      th {
+        padding: 0.85rem 1rem;
+        font-size: 0.75rem;
+        text-transform: uppercase;
+        color: var(--text-muted);
+        background: var(--bg-canvas);
+        border-bottom: 1px solid var(--border-subtle);
+      }
+
+      td {
+        padding: 0.85rem 1rem;
+        border-bottom: 1px solid var(--border-subtle);
+        font-size: 0.875rem;
+      }
+
+      .num { text-align: end; }
+      .actions-col { text-align: end; white-space: nowrap; }
+    }
+
+    .row-actions {
+      display: inline-flex;
+      gap: 0.4rem;
+      align-items: center;
+    }
+
+    .run-pill {
+      padding: 0.2rem 0.55rem;
+      border-radius: 9999px;
+      font-size: 0.72rem;
+      font-weight: 700;
+
+      &--draft { background: #fef3c7; color: #92400e; }
+      &--finalized { background: #dbeafe; color: #1e40af; }
+      &--paid { background: #dcfce7; color: #166534; }
+    }
+
+    .mini-tag {
+      margin-inline-start: 0.4rem;
+      padding: 0.1rem 0.4rem;
+      border-radius: 9999px;
+      font-size: 0.7rem;
+      background: var(--bg-muted);
+    }
+
+    .print-only { display: none; }
+
+    @media print {
+      .no-print { display: none !important; }
+      .print-only { display: block; }
+      .print-stub {
+        padding: 1.25rem;
+        border: 1px solid #cbd5e1;
+        margin-bottom: 1rem;
+        page-break-after: always;
+      }
+    }
+  `]
+})
+export class PayrollRunsComponent {
+  private readonly enterpriseApi = inject(EnterpriseApiService);
+  private readonly toast = inject(ToastService);
+  readonly i18n = inject(I18nService);
+
+  readonly payPeriod = signal(currentYearMonth());
+  readonly busy = signal(false);
+  readonly selectedRun = signal<PayrollRunDetail | null>(null);
+
+  readonly tourSteps: TourStep[] = [
+    {
+      targetId: 'runs-create',
+      titleKey: 'runs.generateDraft',
+      descriptionKey: 'runs.guideDesc',
+      fallbackTitle: 'Prepare Monthly Draft',
+      fallbackDescription: 'Choose a pay period and generate or recalculate a Draft payroll run for all active employees.'
+    },
+    {
+      targetId: 'runs-list',
+      titleKey: 'runs.title',
+      descriptionKey: 'runs.subtitle',
+      fallbackTitle: 'Approval Workflow',
+      fallbackDescription: 'Review totals, Finalize to freeze snapshots, Mark Paid when disbursed, or export CSV.'
+    }
+  ];
+
+  readonly helpTopic = computed<PageHelpTopic>(() => ({
+    title: this.i18n.t('runs.title'),
+    tips: this.i18n.isRtl()
+      ? [
+          'يمكن إعادة احتساب مسودة المسير عدة مرات قبل اعتمادها.',
+          'بعد اعتماد المسير يتم تجميد قسائم الموظفين ويُمنع تعديلها أو إضافة تعديلات لنفس الشهر.'
+        ]
+      : [
+          'Draft runs can be recalculated freely as salaries or adjustments change.',
+          'Finalizing freezes immutable snapshots for every included employee and unlocks Mark Paid.'
+        ]
+  }));
+
+  readonly runsResource = rxResource({
+    loader: () => this.enterpriseApi.getPayrollRuns()
+  });
+
+  readonly runs = computed(() => this.runsResource.value() ?? []);
+
+  generateDraft(): void {
+    const period = this.payPeriod();
+    if (!period) return;
+    this.busy.set(true);
+    this.enterpriseApi
+      .createOrRecalculateDraftRun(period)
+      .pipe(finalize(() => this.busy.set(false)))
+      .subscribe({
+        next: (detail) => {
+          this.toast.success('Draft Ready', `Payroll draft prepared for ${detail.payPeriod}.`);
+          this.selectedRun.set(detail);
+          this.runsResource.reload();
+        }
+      });
+  }
+
+  selectRun(id: string): void {
+    this.enterpriseApi.getPayrollRunById(id).subscribe((detail) => {
+      this.selectedRun.set(detail);
+    });
+  }
+
+  finalizeRun(id: string): void {
+    this.busy.set(true);
+    this.enterpriseApi
+      .finalizeRun(id)
+      .pipe(finalize(() => this.busy.set(false)))
+      .subscribe({
+        next: (detail) => {
+          this.toast.success('Run Finalized', `${detail.payPeriod} snapshots are now frozen.`);
+          this.selectedRun.set(detail);
+          this.runsResource.reload();
+        }
+      });
+  }
+
+  markPaid(id: string): void {
+    this.busy.set(true);
+    this.enterpriseApi
+      .markRunPaid(id)
+      .pipe(finalize(() => this.busy.set(false)))
+      .subscribe({
+        next: (detail) => {
+          this.toast.success('Marked as Paid', `${detail.payPeriod} marked Paid.`);
+          this.selectedRun.set(detail);
+          this.runsResource.reload();
+        }
+      });
+  }
+
+  downloadCsv(id: string): void {
+    this.enterpriseApi.exportRunCsv(id).subscribe((blob) => {
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `payroll-run-${id}.csv`;
+      a.click();
+      URL.revokeObjectURL(url);
+    });
+  }
+
+  printBatch(): void {
+    window.print();
+  }
+}
+

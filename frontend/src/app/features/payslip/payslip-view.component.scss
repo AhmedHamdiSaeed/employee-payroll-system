@@ -333,6 +333,29 @@
   }
 }
 
+.payslip-badges-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+}
+
+.adj-form-row {
+  display: grid;
+  grid-template-columns: auto 1.6fr 0.8fr auto;
+  gap: 0.6rem;
+  align-items: center;
+
+  select,
+  input {
+    padding: 0.45rem 0.65rem;
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius-sm);
+    font: inherit;
+    font-size: 0.85rem;
+  }
+}
+
 @media (max-width: 800px) {
   .kpi-strip,
   .payslip-columns {

@@ -69,11 +69,17 @@ docker compose down -v
 - Functional route guards (`authGuard`, `guestGuard`, `hrGuard`, `employeeResourceGuard`) and functional HTTP interceptors (`authInterceptor`, `problemDetailsInterceptor`) parsing RFC 7807 `ProblemDetails` / `ValidationProblemDetails` into toast & form alerts.
 - Print-ready (`@media print`) **Monthly Payslip Breakdown View** with itemized earnings, progressive tax bracket table, insurance cap badge, and gross pay allocation bar.
 
-### 5. Production Readiness & Observability
+### 5. Production Readiness, CI & Observability
 - Global `IExceptionHandler` returning RFC 7807 `ProblemDetails` (zero scattered `try/catch` blocks).
 - Structured request & application logging via **Serilog**.
 - `/health` endpoint verifying SQL Server connectivity.
 - Swagger/OpenAPI with JWT Bearer authorization support.
+- GitHub Actions CI pipeline ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) running .NET 9 tests, Angular build + Karma tests, and Docker Compose validation.
+
+### 6. Bilingual EN/AR (RTL) & Interactive Guided Tour
+- **English (default, `ltr`) & Arabic (`rtl`):** Instant toggle (`EN | العربية`) persisted in `localStorage` and synced to `<html lang dir>`.
+- **Page Guide Banner & Spotlight Tour:** Every main page includes a dismissible guide banner (**"Explain this page"** / **"اشرح هذه الصفحة"** + **"Help"** / **"مساعدة"**) launching a spotlight tour overlay highlighting key UI controls step-by-step.
+- **Custom Brand Icon:** Custom SVG favicon (`frontend/public/favicon.svg`).
 
 ---
 
@@ -81,15 +87,29 @@ docker compose down -v
 
 | Method | Endpoint | Access | Description |
 | :--- | :--- | :--- | :--- |
-| `POST` | `/api/auth/login` | Public | Authenticate user and issue JWT token |
+| `POST` | `/api/auth/login` | Public | Authenticate user and issue JWT + refresh token |
+| `POST` | `/api/auth/refresh` | Public | Rotate refresh token and issue fresh JWT |
+| `POST` | `/api/auth/change-password` | Authenticated | Change current user password |
 | `GET` | `/api/auth/me` | Authenticated | Return current user claims |
 | `GET` | `/api/employees` | `HR` | Paginated, searchable, filterable employee directory |
 | `GET` | `/api/employees/departments` | `HR` | Distinct department list for directory filters |
 | `GET` | `/api/employees/{id}` | `HR` or Owner | Get employee profile with allowances & deductions |
-| `POST` | `/api/employees` | `HR` | Create employee (`201 Created`) |
+| `POST` | `/api/employees` | `HR` | Create employee (with optional login provisioning) |
 | `PUT` | `/api/employees/{id}` | `HR` | Update employee & compensation items |
 | `DELETE` | `/api/employees/{id}` | `HR` | Soft-delete / archive employee (`204 No Content`) |
-| `GET` | `/api/employees/{id}/payslip?month=YYYY-MM` | `HR` or Owner | Calculate itemized monthly payslip |
+| `GET` | `/api/employees/{id}/payslip?month=YYYY-MM` | `HR` or Owner | Calculate itemized monthly payslip or serve frozen snapshot |
+| `GET` | `/api/employees/{employeeId}/adjustments?month=YYYY-MM` | `HR` or Owner | List monthly Overtime / Bonus / Unpaid Leave adjustments |
+| `POST` | `/api/adjustments` | `HR` | Add monthly adjustment (`201 Created`) |
+| `DELETE` | `/api/adjustments/{id}` | `HR` | Delete monthly adjustment |
+| `GET` | `/api/payroll-runs` | `HR` | List monthly batch payroll runs |
+| `GET` | `/api/payroll-runs/{id}` | `HR` | Get payroll run detail & snapshots |
+| `POST` | `/api/payroll-runs` | `HR` | Create or recalculate Draft payroll run |
+| `POST` | `/api/payroll-runs/{id}/finalize` | `HR` | Freeze immutable payslip snapshots |
+| `POST` | `/api/payroll-runs/{id}/mark-paid` | `HR` | Mark finalized payroll run as Paid |
+| `GET` | `/api/payroll-runs/{id}/export-csv` | `HR` | Download payroll run CSV disbursement file |
+| `GET` | `/api/analytics?month=YYYY-MM` | `HR` | Executive payroll summary & department breakdown |
+| `GET` / `PUT` | `/api/settings/payroll` | `HR` | View / update active tax brackets & social insurance rules |
+| `GET` | `/api/audit-logs` | `HR` | Paginated compliance audit trail |
 | `GET` | `/health` | Public | API & SQL Server health check |
 
 ---

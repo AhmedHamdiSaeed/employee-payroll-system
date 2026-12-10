@@ -21,6 +21,30 @@ export const routes: Routes = [
       )
   },
   {
+    path: 'analytics',
+    canActivate: [hrGuard],
+    loadComponent: () =>
+      import('./features/analytics/analytics-dashboard.component').then(
+        (m) => m.AnalyticsDashboardComponent
+      )
+  },
+  {
+    path: 'payroll-runs',
+    canActivate: [hrGuard],
+    loadComponent: () =>
+      import('./features/payroll-runs/payroll-runs.component').then(
+        (m) => m.PayrollRunsComponent
+      )
+  },
+  {
+    path: 'settings',
+    canActivate: [hrGuard],
+    loadComponent: () =>
+      import('./features/settings/settings-audit.component').then(
+        (m) => m.SettingsAuditComponent
+      )
+  },
+  {
     path: 'employees/:id/payslip',
     canActivate: [employeeResourceGuard],
     loadComponent: () =>

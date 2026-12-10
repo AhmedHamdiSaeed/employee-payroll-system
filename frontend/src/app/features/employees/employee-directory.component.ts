@@ -11,8 +11,11 @@ import { RouterLink } from '@angular/router';
 import { finalize } from 'rxjs';
 import { Employee, EmployeeStatus } from '../../core/models/employee.models';
 import { EmployeeApiService } from '../../core/services/employee-api.service';
+import { PageHelpTopic, TourStep } from '../../core/services/guided-tour.service';
+import { I18nService } from '../../core/services/i18n.service';
 import { ToastService } from '../../core/services/toast.service';
 import { ConfirmDialogComponent } from '../../shared/components/confirm-dialog.component';
+import { PageGuideBannerComponent } from '../../shared/components/page-guide-banner.component';
 import { StatusBadgeComponent } from '../../shared/components/status-badge.component';
 import { EmployeeFormModalComponent } from './employee-form-modal.component';
 
@@ -25,7 +28,8 @@ import { EmployeeFormModalComponent } from './employee-form-modal.component';
     RouterLink,
     StatusBadgeComponent,
     EmployeeFormModalComponent,
-    ConfirmDialogComponent
+    ConfirmDialogComponent,
+    PageGuideBannerComponent
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './employee-directory.component.html',
@@ -34,6 +38,7 @@ import { EmployeeFormModalComponent } from './employee-form-modal.component';
 export class EmployeeDirectoryComponent {
   private readonly employeeApi = inject(EmployeeApiService);
   private readonly toast = inject(ToastService);
+  readonly i18n = inject(I18nService);
 
   private searchDebounceTimer: ReturnType<typeof setTimeout> | null = null;
 
@@ -48,6 +53,52 @@ export class EmployeeDirectoryComponent {
   readonly editingEmployee = signal<Employee | null>(null);
   readonly deletingEmployee = signal<Employee | null>(null);
   readonly deletingBusy = signal(false);
+
+  readonly tourSteps: TourStep[] = [
+    {
+      targetId: 'dir-add-btn',
+      titleKey: 'dir.addEmployee',
+      descriptionKey: 'empForm.subtitle',
+      fallbackTitle: 'Onboard New Employees',
+      fallbackDescription: 'Create employees with base salary, allowances, deductions, and optional self-service login credentials.'
+    },
+    {
+      targetId: 'dir-filters',
+      titleKey: 'dir.search',
+      descriptionKey: 'dir.guideDesc',
+      fallbackTitle: 'Search & Filter Directory',
+      fallbackDescription: 'Filter employees by name, email, department, or Active/Inactive status.'
+    },
+    {
+      targetId: 'dir-table',
+      titleKey: 'dir.title',
+      descriptionKey: 'dir.subtitle',
+      fallbackTitle: 'Compensation Overview',
+      fallbackDescription: 'Inspect base monthly salaries, fixed allowances, hire dates, and employment status.'
+    },
+    {
+      targetId: 'dir-row-actions',
+      titleKey: 'dir.colActions',
+      descriptionKey: 'payslip.guideDesc',
+      fallbackTitle: 'Payslips & Record Actions',
+      fallbackDescription: 'Open an employee monthly payslip, edit their compensation, or archive inactive records.'
+    }
+  ];
+
+  readonly helpTopic = computed<PageHelpTopic>(() => ({
+    title: this.i18n.t('dir.helpTitle'),
+    tips: this.i18n.isRtl()
+      ? [
+          'استخدم شريط البحث والتصفية للعثور بسرعة على الموظفين حسب الاسم أو البريد أو القسم.',
+          'عند إضافة موظف جديد يمكنك تفعيل خيار إنشاء حساب دخول ذاتي لإصدار كلمة مرور له.',
+          'أرشفة الموظف تحوله إلى حالة غير نشط دون حذف سجله المالي التاريخي.'
+        ]
+      : [
+          'Use search and department/status filters to locate employee records quickly.',
+          'When onboarding a new employee, toggle login provisioning to create their Employee portal account.',
+          'Archiving an employee sets them Inactive while preserving historical payroll snapshots.'
+        ]
+  }));
 
   readonly departmentsResource = rxResource({
     loader: () => this.employeeApi.getDepartments()
@@ -162,9 +213,4 @@ export class EmployeeDirectoryComponent {
   sumAllowances(employee: Employee): number {
     return employee.allowances.reduce((sum, a) => sum + a.amount, 0);
   }
-
-  sumDeductions(employee: Employee): number {
-    return employee.otherDeductions.reduce((sum, d) => sum + d.amount, 0);
-  }
 }
-
