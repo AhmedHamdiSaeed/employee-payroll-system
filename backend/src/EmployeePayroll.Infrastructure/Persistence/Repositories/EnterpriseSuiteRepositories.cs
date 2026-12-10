@@ -9,7 +9,24 @@ public sealed class ImportBatchRepository(ApplicationDbContext db) : IImportBatc
 {
     public async Task<IReadOnlyList<ImportBatch>> GetAllAsync(CancellationToken cancellationToken = default)
     {
-        var list = await db.ImportBatches.AsNoTracking().ToListAsync(cancellationToken);
+        var list = await db.ImportBatches
+            .AsNoTracking()
+            .Select(x => new ImportBatch
+            {
+                Id = x.Id,
+                EntityType = x.EntityType,
+                FileName = x.FileName,
+                Status = x.Status,
+                HangfireJobId = x.HangfireJobId,
+                ErrorMessage = x.ErrorMessage,
+                TotalRows = x.TotalRows,
+                SucceededRows = x.SucceededRows,
+                FailedRows = x.FailedRows,
+                UploadedByEmail = x.UploadedByEmail,
+                CreatedAtUtc = x.CreatedAtUtc,
+                CompletedAtUtc = x.CompletedAtUtc
+            })
+            .ToListAsync(cancellationToken);
         return list.OrderByDescending(x => x.CreatedAtUtc).ToList();
     }
 

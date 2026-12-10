@@ -323,6 +323,38 @@ public sealed class EnterpriseSuiteIntegrationTests : IClassFixture<PayrollApiFa
             "PublicHolidays", "LeaveRequests", "EmployeeLoans",
             "CompanyAssets", "EmployeeDocuments", "PayrollAdjustments", "Lookups"
         ]);
+
+        // Upload a full 1000-employee multi-sheet workbook end-to-end via Hangfire
+        var fullResp = await hrClient.GetAsync("/api/imports/template?sampleRows=1000&multiSheet=true");
+        fullResp.StatusCode.Should().Be(HttpStatusCode.OK);
+        var fullBytes = await fullResp.Content.ReadAsByteArrayAsync();
+
+        using var form = new MultipartFormDataContent();
+        form.Add(new ByteArrayContent(fullBytes), "file", "payrollpro-full-seed-1000.xlsx");
+        var uploadResp = await hrClient.PostAsync("/api/imports/employees", form);
+        uploadResp.StatusCode.Should().Be(HttpStatusCode.Accepted);
+        var queued = await uploadResp.Content.ReadFromJsonAsync<ImportBatchDto>(PayrollApiFactory.JsonOptions);
+
+        ImportBatchDto? completed = null;
+        await Task.Delay(750);
+        for (var i = 0; i < 60; i++)
+        {
+            await Task.Delay(300);
+            var listResp = await hrClient.GetAsync("/api/imports");
+            if (!listResp.IsSuccessStatusCode) continue;
+            var list = await listResp.Content.ReadFromJsonAsync<List<ImportBatchDto>>(PayrollApiFactory.JsonOptions);
+            var current = list?.FirstOrDefault(x => x.Id == queued!.Id);
+            if (current is not null && current.Status is ImportBatchStatus.Completed or ImportBatchStatus.Failed)
+            {
+                completed = current;
+                break;
+            }
+        }
+
+        completed.Should().NotBeNull();
+        completed!.Status.Should().Be(ImportBatchStatus.Completed);
+        completed.TotalRows.Should().BeGreaterThan(1050);
+        completed.SucceededRows.Should().BeGreaterThan(1000);
     }
 }
 

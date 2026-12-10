@@ -23,4 +23,7 @@ frontend/coverage/
 Thumbs.db
 .vs/
 .idea/
+~$*.xlsx
+~$*.xls
+~$*.xlsm
 

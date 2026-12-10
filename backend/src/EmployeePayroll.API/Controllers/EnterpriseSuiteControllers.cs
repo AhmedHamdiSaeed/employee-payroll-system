@@ -32,6 +32,7 @@ public sealed class ImportsController(IImportService importService) : Controller
         Ok(await importService.GetHistoryAsync(cancellationToken));
 
     [HttpPost("employees")]
+    [RequestSizeLimit(25 * 1024 * 1024)]
     public async Task<ActionResult<ImportBatchDto>> ImportEmployees(IFormFile file, CancellationToken cancellationToken)
     {
         await using var ms = new MemoryStream();

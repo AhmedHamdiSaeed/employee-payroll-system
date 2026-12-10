@@ -78,12 +78,17 @@ import { PageGuideBannerComponent } from '../../shared/components/page-guide-ban
             {{ i18n.t('import.downloadFullSeed') }}
           </button>
 
-          <label class="file-picker">
+          <label
+            class="file-picker"
+            [class.file-picker--drag]="isDragging()"
+            (dragover)="onDragOver($event)"
+            (dragleave)="isDragging.set(false)"
+            (drop)="onDrop($event)">
             <input
               type="file"
               accept=".xlsx,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv"
               (change)="onFileSelected($event)" />
-            <span>{{ selectedFile()?.name ?? (i18n.isRtl() ? 'اختر ملف Excel أو CSV...' : 'Choose Excel (.xlsx) or CSV file...') }}</span>
+            <span>{{ selectedFile()?.name ?? (i18n.isRtl() ? 'اختر أو اسحب ملف Excel (مثل payrollpro-full-seed-1000.xlsx) أو CSV...' : 'Choose or drop Excel (e.g. payrollpro-full-seed-1000.xlsx) or CSV...') }}</span>
           </label>
 
           <button
@@ -95,6 +100,12 @@ import { PageGuideBannerComponent } from '../../shared/components/page-guide-ban
             @if (uploading()) { {{ i18n.t('common.loading') }} } @else { {{ i18n.t('import.uploadBtn') }} }
           </button>
         </div>
+
+        <p class="supported-hint">
+          {{ i18n.isRtl()
+            ? 'يدعم رفع قوالب الموظفين أو ملف النظام الكامل متعدد الصفحات (payrollpro-full-seed-1000.xlsx) الذي يضم 1000 موظف وكافة أقسام النظام.'
+            : 'Supports both single-sheet employee workbooks and full multi-sheet system workbooks (payrollpro-full-seed-1000.xlsx) with 1,000 employees and all modules.' }}
+        </p>
 
         @if (queuedBanner(); as queued) {
           <div class="queued-alert" role="status">
@@ -238,8 +249,20 @@ import { PageGuideBannerComponent } from '../../shared/components/page-guide-ban
       background: var(--bg-canvas);
       cursor: pointer;
       font-size: 0.85rem;
+      transition: border-color 150ms ease, background-color 150ms ease;
+
+      &--drag {
+        border-color: var(--accent-primary);
+        background: #eff6ff;
+      }
 
       input { display: none; }
+    }
+
+    .supported-hint {
+      margin: 0.85rem 0 0;
+      font-size: 0.8rem;
+      color: var(--text-muted);
     }
 
     .queued-alert {
@@ -350,6 +373,7 @@ export class BulkImportComponent implements OnInit, OnDestroy {
   readonly selectedFile = signal<File | null>(null);
   readonly uploading = signal(false);
   readonly downloadingSample = signal(false);
+  readonly isDragging = signal(false);
   readonly queuedBanner = signal<ImportBatch | null>(null);
   readonly activeProgress = signal(this.signalr.latestProgress());
 
@@ -434,6 +458,20 @@ export class BulkImportComponent implements OnInit, OnDestroy {
   onFileSelected(event: Event): void {
     const input = event.target as HTMLInputElement;
     this.selectedFile.set(input.files?.[0] ?? null);
+  }
+
+  onDragOver(event: DragEvent): void {
+    event.preventDefault();
+    this.isDragging.set(true);
+  }
+
+  onDrop(event: DragEvent): void {
+    event.preventDefault();
+    this.isDragging.set(false);
+    const file = event.dataTransfer?.files?.[0] ?? null;
+    if (file) {
+      this.selectedFile.set(file);
+    }
   }
 
   downloadTemplate(sampleRows: number, multiSheet = false): void {
