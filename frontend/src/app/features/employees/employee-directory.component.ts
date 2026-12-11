@@ -32,6 +32,7 @@ import { I18nService } from '../../core/services/i18n.service';
 import { ToastService } from '../../core/services/toast.service';
 import { ConfirmDialogComponent } from '../../shared/components/confirm-dialog.component';
 import { PageGuideBannerComponent } from '../../shared/components/page-guide-banner.component';
+import { PaginationBarComponent } from '../../shared/components/pagination-bar.component';
 import { StatusBadgeComponent } from '../../shared/components/status-badge.component';
 import { EmployeeFormModalComponent } from './employee-form-modal.component';
 
@@ -45,7 +46,8 @@ import { EmployeeFormModalComponent } from './employee-form-modal.component';
     StatusBadgeComponent,
     EmployeeFormModalComponent,
     ConfirmDialogComponent,
-    PageGuideBannerComponent
+    PageGuideBannerComponent,
+    PaginationBarComponent
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './employee-directory.component.html',

@@ -215,6 +215,10 @@ builder.Services.AddSwaggerGen(options =>
 
 var app = builder.Build();
 
+// Ensure the database exists and is migrated before Hangfire middleware resolves SqlServerStorage
+// and runs PrepareSchemaIfNecessary against it.
+await ApplyMigrationsAndSeedAsync(app);
+
 app.UseSerilogRequestLogging();
 app.UseExceptionHandler();
 
@@ -259,7 +263,7 @@ app.MapHealthChecks("/health", new HealthCheckOptions
     }
 });
 
-await ApplyMigrationsAndSeedAsync(app);
+
 
 app.Run();
 

@@ -163,29 +163,16 @@
         </table>
       </div>
 
-      <footer class="pagination">
-        <p class="pagination__meta">
-          <strong>{{ employees().length }}</strong> / <strong>{{ totalCount() }}</strong>
-          ({{ pageNumber() }} / {{ totalPages() || 1 }})
-        </p>
-
-        <div class="pagination__controls">
-          <button
-            type="button"
-            class="btn btn--ghost btn--sm"
-            [disabled]="!pagedData()?.hasPreviousPage"
-            (click)="goToPage(pageNumber() - 1)">
-            {{ i18n.t('common.previous') }}
-          </button>
-          <button
-            type="button"
-            class="btn btn--ghost btn--sm"
-            [disabled]="!pagedData()?.hasNextPage"
-            (click)="goToPage(pageNumber() + 1)">
-            {{ i18n.t('common.next') }}
-          </button>
-        </div>
-      </footer>
+      <app-pagination-bar
+        [pageNumber]="pageNumber()"
+        [pageSize]="pageSize()"
+        [totalCount]="totalCount()"
+        [totalPages]="totalPages()"
+        [hasPreviousPage]="pagedData()?.hasPreviousPage ?? false"
+        [hasNextPage]="pagedData()?.hasNextPage ?? false"
+        [itemCount]="employees().length"
+        [showPageSize]="false"
+        (pageChange)="goToPage($event)" />
     }
   </section>
 </main>

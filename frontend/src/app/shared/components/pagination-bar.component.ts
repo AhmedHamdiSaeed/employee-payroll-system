@@ -1,5 +1,50 @@
-import { ChangeDetectionStrategy, Component, inject, input, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
 import { I18nService } from '../../core/services/i18n.service';
+
+export type PaginationItem = number | 'ellipsis';
+
+/**
+ * Builds the sequence of clickable page numbers and ellipsis markers.
+ * Keeps up to pages 1..9 directly reachable near the start so users can jump straight to page 9.
+ */
+export function buildPaginationItems(currentPage: number, totalPages: number): PaginationItem[] {
+  if (totalPages < 1) {
+    return [];
+  }
+
+  if (totalPages <= 11) {
+    return Array.from({ length: totalPages }, (_, index) => index + 1);
+  }
+
+  const safeCurrent = Math.min(Math.max(1, currentPage), totalPages);
+
+  if (safeCurrent <= 6) {
+    return [1, 2, 3, 4, 5, 6, 7, 8, 9, 'ellipsis', totalPages];
+  }
+
+  if (safeCurrent >= totalPages - 5) {
+    const start = totalPages - 8;
+    return [
+      1,
+      'ellipsis',
+      ...Array.from({ length: 9 }, (_, index) => start + index)
+    ];
+  }
+
+  return [
+    1,
+    'ellipsis',
+    safeCurrent - 3,
+    safeCurrent - 2,
+    safeCurrent - 1,
+    safeCurrent,
+    safeCurrent + 1,
+    safeCurrent + 2,
+    safeCurrent + 3,
+    'ellipsis',
+    totalPages
+  ];
+}
 
 @Component({
   selector: 'app-pagination-bar',
@@ -30,15 +75,35 @@ import { I18nService } from '../../core/services/i18n.service';
             type="button"
             class="btn btn--ghost btn--sm"
             [disabled]="!hasPreviousPage()"
-            (click)="pageChange.emit(pageNumber() - 1)">
+            (click)="goToPage(pageNumber() - 1)">
             {{ i18n.t('common.previous') }}
           </button>
+
+          @if (pageItems().length > 0) {
+            <nav class="pagination-bar__pages" aria-label="Pagination">
+              @for (item of pageItems(); track $index) {
+                @if (item === 'ellipsis') {
+                  <span class="pagination-bar__ellipsis" aria-hidden="true">&hellip;</span>
+                } @else {
+                  <button
+                    type="button"
+                    class="btn btn--sm pagination-bar__page"
+                    [class.btn--primary]="item === pageNumber()"
+                    [class.btn--ghost]="item !== pageNumber()"
+                    [attr.aria-current]="item === pageNumber() ? 'page' : null"
+                    (click)="goToPage(item)">
+                    {{ item }}
+                  </button>
+                }
+              }
+            </nav>
+          }
 
           <button
             type="button"
             class="btn btn--ghost btn--sm"
             [disabled]="!hasNextPage()"
-            (click)="pageChange.emit(pageNumber() + 1)">
+            (click)="goToPage(pageNumber() + 1)">
             {{ i18n.t('common.next') }}
           </button>
         </div>
@@ -52,7 +117,7 @@ import { I18nService } from '../../core/services/i18n.service';
       align-items: center;
       flex-wrap: wrap;
       gap: 0.75rem;
-      padding: 0.85rem 1rem 0.25rem;
+      padding: 0.85rem 1rem 0.65rem;
       border-top: 1px solid var(--border-subtle);
       margin-top: 0.5rem;
     }
@@ -66,7 +131,27 @@ import { I18nService } from '../../core/services/i18n.service';
     .pagination-bar__controls {
       display: inline-flex;
       align-items: center;
+      flex-wrap: wrap;
       gap: 0.45rem;
+    }
+
+    .pagination-bar__pages {
+      display: inline-flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 0.25rem;
+    }
+
+    .pagination-bar__page {
+      min-width: 2rem;
+      padding-inline: 0.5rem;
+    }
+
+    .pagination-bar__ellipsis {
+      padding: 0 0.25rem;
+      font-size: 0.85rem;
+      color: var(--text-muted);
+      user-select: none;
     }
 
     .pagination-bar__size {
@@ -93,7 +178,16 @@ export class PaginationBarComponent {
   readonly showPageSize = input(true);
   readonly pageSizeOptions = input<number[]>([5, 10, 20, 50]);
 
+  readonly pageItems = computed(() => buildPaginationItems(this.pageNumber(), this.totalPages()));
+
   readonly pageChange = output<number>();
   readonly pageSizeChange = output<number>();
-}
 
+  goToPage(page: number): void {
+    const total = this.totalPages();
+    if (page < 1 || (total > 0 && page > total) || page === this.pageNumber()) {
+      return;
+    }
+    this.pageChange.emit(page);
+  }
+}

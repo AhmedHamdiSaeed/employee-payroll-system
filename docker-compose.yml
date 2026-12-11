@@ -1,6 +1,7 @@
 services:
   sqlserver:
-    image: mcr.microsoft.com/mssql/server:2022-latest
+    # Pin to CU22 (tar.gzip layers) to avoid tar+zstd layer unpacking issues (0-byte binaries / exec format error) in 2022-latest
+    image: mcr.microsoft.com/mssql/server:2022-CU22-ubuntu-22.04
     container_name: payroll-sqlserver
     environment:
       ACCEPT_EULA: "Y"
